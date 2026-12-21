@@ -79,14 +79,29 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return (frames.length / rate) * 1000;
   }
 
-  override update(time: number, delta: number): void {
+  /** Horizontal run speed in px/s. Subclasses can scale it (e.g. combo window). */
+  protected get moveSpeed(): number {
+    return TUNING.maxRun;
+  }
+
+  /** Upward jump velocity in px/s. Subclasses can scale it (e.g. combo window). */
+  protected get jumpSpeed(): number {
+    return TUNING.jumpVelocity;
+  }
+
+  /** Remaining ms in an open combo window; subclasses override for the debug HUD. */
+  comboWindowRemainingMs(_time: number): number {
+    return 0;
+  }
+
+  override update(time: number, delta: number, freezeAnimation = false): void {
     if (this.dead) return;
 
     const dt = Math.min(delta, 40) / 1000;
     const onGround = this.body.blocked.down;
 
     // Terminal velocity is enforced here so the tuning panel can change it.
-    this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
+    this.body.setMaxVelocity(this.moveSpeed * 2.2, TUNING.maxFall);
 
     // --- taking a hit: no control until the hurt animation has played ----
     if (this.isStunned(time)) {
@@ -105,7 +120,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- horizontal movement -------------------------------------------
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const target = dir * TUNING.maxRun;
+    const target = dir * this.moveSpeed;
     const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
     this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
 
@@ -119,7 +134,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // a chance to spend the press on an air jump instead.
     if (this.buffer > 0) {
       if (this.coyote > 0) {
-        this.body.setVelocityY(-TUNING.jumpVelocity);
+        this.body.setVelocityY(-this.jumpSpeed);
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
@@ -136,13 +151,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // --- animation -------------------------------------------------------
-    const vx = Math.abs(this.body.velocity.x);
-    if (!onGround) {
-      this.play(this.body.velocity.y < 0 ? PLAYER_ANIM.jump : PLAYER_ANIM.fall, true);
-    } else if (vx > 18) {
-      this.play(PLAYER_ANIM.run, true);
-    } else {
-      this.play(PLAYER_ANIM.idle, true);
+    if (!freezeAnimation) {
+      const vx = Math.abs(this.body.velocity.x);
+      if (!onGround) {
+        this.play(this.body.velocity.y < 0 ? PLAYER_ANIM.jump : PLAYER_ANIM.fall, true);
+      } else if (vx > 18) {
+        this.play(PLAYER_ANIM.run, true);
+      } else {
+        this.play(PLAYER_ANIM.idle, true);
+      }
     }
 
     // --- invulnerability blink -------------------------------------------

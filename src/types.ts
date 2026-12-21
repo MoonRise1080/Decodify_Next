@@ -49,7 +49,8 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'hub' | 'water' | 'grove' | 'thicket' | 'castle';
+export type ThemeName =
+  'meadow' | 'cave' | 'dusk' | 'hub' | 'water' | 'grove' | 'thicket' | 'castle';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -91,6 +92,8 @@ export interface GameEvents {
   'boss:hp': { name: string; hp: number; max: number };
   'boss:defeated': { id: string };
   'tuning:changed': { key: string; value: number };
+  /** Debug HUD: remaining ms in the open combo window (0 when closed). */
+  'combo:window': { remaining: number };
 }
 
 /** Result handed to the ResultScene. */

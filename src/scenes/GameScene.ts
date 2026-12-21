@@ -178,9 +178,13 @@ export class GameScene extends Phaser.Scene {
     // Live-tunable gravity.
     this.physics.world.gravity.y = TUNING.gravity;
 
-    if (this.finished || this.dying) return;
+    if (this.finished || this.dying) {
+      bus.emit('combo:window', { remaining: 0 });
+      return;
+    }
 
     this.player.update(time, delta);
+    bus.emit('combo:window', { remaining: this.player.comboWindowRemainingMs(time) });
     this.carryRiders();
     this.darkness?.update();
     if (!this.hubShops?.update()) this.updatePortals();
@@ -312,7 +316,8 @@ export class GameScene extends Phaser.Scene {
   /** Spikes, water, thorns and pits: lose HP and return to the last safe ground. */
   private hurtAndRespawn(amount: number): void {
     if (this.dying || this.finished) return;
-    if (!this.player.hurt(this.player.x, this.time.now) && this.player.y < this.level.heightPx) return;
+    if (!this.player.hurt(this.player.x, this.time.now) && this.player.y < this.level.heightPx)
+      return;
     this.cameras.main.shake(120, 0.006);
     this.damagePlayer(amount);
     if (this.dying) return;

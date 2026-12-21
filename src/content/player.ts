@@ -44,18 +44,27 @@ export interface PlayerSpec {
 }
 
 /**
- * One step of the attack combo. The combo is sequence based: Space plays step
- * 1; pressing the next step's key while the current step is swinging or
- * recovering continues the combo. Any other key is ignored.
+ * One step of the attack chain. Each attack plays its animation at the frame
+ * rate below. Combo windows are fixed timelines measured from the key press
+ * that starts the step, whether the animation has finished or not:
+ *
+ *   Space             quick attack → A accepted 0.2–0.5 s after Space
+ *   Space → A         combo 1      → S accepted 0.5–0.9 s after A
+ *   Space → A → S     combo 2      → D accepted 0.9–1.5 s after S
+ *   Space → A → S → D combo 3      → chain ends
+ *
+ * Pressing the expected next key inside its window queues the next combo behind
+ * the current animation; an invalid A/S/D press outside the window cancels
+ * further chaining while valid queued attacks still play out. A step's hit lands
+ * only when its attack animation finishes. Taking a hit breaks the chain.
  */
 export interface ComboStep {
   /** Key that triggers this step (the first step must be 'space'). */
   key: ComboKey;
   /** Name of the source animation in the art pack. */
   name: string;
-  /** Sheet frames of the swing; the next step starts after these. */
+  /** Sheet frames of the swing and recovery; played together at `frameRate`. */
   swing: number[];
-  /** Sheet frames played back to idle when the combo stops here. */
   recover: number[];
   frameRate: number;
   /**
@@ -63,8 +72,10 @@ export interface ComboStep {
    * the combo: Space 1, A 2, S 3, D 4. Each step damages an enemy at most once.
    */
   damage: number;
-  /** Indices into `swing` where the hit can land (several = a wider window). */
-  hitFrames: number[];
+  /** Time after this step's key press when the next-key window opens, in ms. */
+  windowStartMs: number;
+  /** Time after this step's key press when the next-key window closes, in ms. */
+  windowEndMs: number;
   /** Hit area in px, relative to the body centre and the feet, facing right. */
   hitbox: { reach: number; back: number; height: number };
 }
@@ -92,8 +103,9 @@ export const PLAYER_SPEC: PlayerSpec = {
       damage: 1,
       swing: range(28, 34),
       recover: range(35, 38),
-      frameRate: 16,
-      hitFrames: [4],
+      frameRate: 25,
+      windowStartMs: 200,
+      windowEndMs: 500,
       hitbox: { reach: 68, back: 10, height: 70 },
     },
     {
@@ -102,8 +114,9 @@ export const PLAYER_SPEC: PlayerSpec = {
       damage: 2,
       swing: range(39, 49),
       recover: [50],
-      frameRate: 16,
-      hitFrames: [5],
+      frameRate: 12,
+      windowStartMs: 500,
+      windowEndMs: 900,
       hitbox: { reach: 73, back: 61, height: 70 },
     },
     {
@@ -112,8 +125,9 @@ export const PLAYER_SPEC: PlayerSpec = {
       damage: 3,
       swing: range(51, 59),
       recover: [60],
-      frameRate: 14,
-      hitFrames: [6],
+      frameRate: 15,
+      windowStartMs: 900,
+      windowEndMs: 1500,
       hitbox: { reach: 104, back: 10, height: 80 },
     },
     {
@@ -123,7 +137,8 @@ export const PLAYER_SPEC: PlayerSpec = {
       swing: range(61, 77),
       recover: [78],
       frameRate: 16,
-      hitFrames: [4, 12],
+      windowStartMs: 0,
+      windowEndMs: 0,
       hitbox: { reach: 106, back: 10, height: 100 },
     },
   ],

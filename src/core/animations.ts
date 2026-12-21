@@ -20,10 +20,18 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
     create(scene, 'player-death', frames(spec.anims.death), rate.death ?? 10, 0);
   }
 
-  // Attack combo: one swing and one recover animation per step.
+  // Attack chain: a full swing+recover clip per step at the step's frame rate,
+  // plus the separate swing/recover clips.
   spec.combo?.forEach((step, i) => {
     create(scene, comboAnimKey(i, 'swing'), frames(step.swing), step.frameRate, 0);
     create(scene, comboAnimKey(i, 'recover'), frames(step.recover), step.frameRate, 0);
+    create(
+      scene,
+      comboAnimKey(i, 'full'),
+      frames([...step.swing, ...step.recover]),
+      step.frameRate,
+      0,
+    );
   });
 
   create(
@@ -49,7 +57,7 @@ function create(
   scene.anims.create({ key, frames, frameRate, repeat });
 }
 
-/** Animation key of a combo step's swing or recover part. */
-export function comboAnimKey(step: number, part: 'swing' | 'recover'): string {
+/** Animation key of a combo step's swing, recover, or full (swing+recover) clip. */
+export function comboAnimKey(step: number, part: 'swing' | 'recover' | 'full'): string {
   return `player-atk${step + 1}-${part}`;
 }

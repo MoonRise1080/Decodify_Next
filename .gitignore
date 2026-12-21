@@ -15,3 +15,5 @@ test-results/
 playwright-report/
 blob-report/
 coverage/
+/PLAN.md
+/PROGRESS.md

@@ -28,14 +28,14 @@ Open the printed URL and press **Enter** to start in the village. On Windows Pow
 | Move | `←` / `→` |
 | Jump (hold for higher) | `W`, `↑` or `Z` |
 | Drop through one-way platforms | `↓` |
-| Attack 1 (start the combo) | `Space` |
-| Attack 2 | `A` (during or right after attack 1) |
-| Attack 3 | `S` (after attack 2) |
-| Finisher (double damage) | `D` (after attack 3) |
+| Quick attack | `Space` |
+| Combo 1 | `A` during the 0.2–0.5s window after `Space` |
+| Combo 2 | `S` during the 0.5–0.9s window after `A` |
+| Combo 3 | `D` during the 0.9–1.5s window after `S` |
 | Dash-dodge (brief invincibility) | `Shift` or `K` |
 | Stomp | Land on an enemy from above |
 
-The combo is a sequence. Each key counts only while the previous attack is swinging or recovering, so the full chain is `Space → A → S → D`. Keys pressed out of order are ignored.
+Each attack plays its animation, and its hit lands only when that animation finishes. Combo windows are fixed timelines measured from the key press that started the step, independent of the animation timing. Pressing the expected next key inside its window queues that attack behind the currently playing animation: queued attacks play in order and each lands its hit when its own animation finishes. Pressing `A`, `S` or `D` anywhere outside its combo window cancels further chaining for that chain — the last valid combo and any already-queued attacks still play out in full and land their hits. Direction keys do not affect the combo. While a combo window is open you can move and jump, but at **75% move speed and 75% jump power**. `Space` (quick attack) always works: pressing it breaks any active chain/window, clears queued attacks and starts a fresh quick attack. Taking a hit breaks the chain, cancels queued attacks and costs HP.
 
 ### World, menus and audio
 
@@ -90,7 +90,7 @@ The two starter levels were replaced by these five.
   - Speed: +10% run speed per level.
   - Damage: +0.5 attack damage per level.
   - Health: +2 max HP per level (base 5).
-- **Hero.** The fire knight, with a four-hit combo (the finisher does ×2 damage), a stun when hit, and a dash-dodge with afterimages.
+- **Hero.** The fire knight, with a timed attack chain (`Space` quick attack → `A` → `S` → `D`, damage 1/2/3/4), fixed-timeline combo windows independent of animation timing that queue attacks (75% move/jump speed while open), a stun when hit that breaks the chain, and a dash-dodge with afterimages.
 - **Enemies with health.** Every enemy has HP, flashes and is knocked back when hit, and drops coins.
   - **Slime:** hops over gaps.
   - **Rat:** charges when it sees you.

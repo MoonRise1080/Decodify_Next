@@ -4,38 +4,45 @@ import { comboAnimKey } from '@/core/animations';
 import { Player } from '@/entities/Player';
 import { playSfx } from '@/core/audio';
 import { input } from '@/systems/InputManager';
+import { ComboChain } from '@/systems/ComboChain';
 import { approach } from '@/utils/math';
 import type { ComboStep, PlayerSpec } from '@/content/player';
 import type { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
-type Phase = 'none' | 'swing' | 'recover';
-
 /** Dash-dodge: Shift or K. Short burst with i-frames, then a cooldown. */
 const DODGE = { speed: 560, durationMs: 170, invulnMs: 320, cooldownMs: 650 };
 
+/** Move speed and jump power are reduced to 75% while a combo window is open. */
+const COMBO_WINDOW_SCALE = 0.75;
+
 /**
- * The fire knight: the Player controller plus a sequence-based attack combo.
+ * The fire knight: the Player controller plus a timing-based attack chain.
  *
- *   Space        → 1_atk
- *   then A       → 2_atk
- *   then S       → 3_atk
- *   then D       → sp_atk
+ *   Space             quick attack → A window 0.2–0.5 s after Space
+ *   Space → A         combo 1      → S window 0.5–0.9 s after A
+ *   Space → A → S     combo 2      → D window 0.9–1.5 s after S
+ *   Space → A → S → D combo 3      → chain ends
  *
- * The next key counts while the current step is swinging (it is queued and
- * plays when the swing ends) or recovering (it plays at once). Any other key
- * is ignored; doing nothing lets the step recover back to idle. The steps,
- * frames, timings and hit areas are data in PLAYER_SPEC.combo.
+ * Every attack plays its animation at its configured frame rate. Each step's
+ * hitbox only lands when its attack animation finishes. Combo windows are fixed
+ * timelines measured from the key press that started the step, whether the
+ * animation has finished or not; pressing the next key inside its window queues
+ * that attack behind the currently playing animation, so queued attacks play in
+ * order and each lands its hit at the end of its own animation. Space (quick
+ * attack) is always available, breaks any active chain/window, clears the queue
+ * and restarts the quick attack. An invalid A/S/D press cancels further chaining
+ * while the valid active/queued attacks still play out. Taking a hit breaks the
+ * chain; the damage is applied by the scene through `hurt` (see `Hero.hurt` and
+ * `GameScene.handleEnemy`). Timings, animation frames and hit areas are data in
+ * PLAYER_SPEC.combo.
  *
- * While attacking the hero slides to a stop and cannot jump or turn.
+ * While an attack animation plays the hero slides to a stop and cannot jump or
+ * turn. While a combo window is open, movement is allowed at 75% move speed
+ * and 75% jump power (the attack animation keeps playing while moving).
  */
 export class Hero extends Player {
-  private step = -1;
-  private phase: Phase = 'none';
-  private nextQueued = false;
-  private hitsDone = new Set<number>();
-  /** Enemies already damaged by the current step (one hit per enemy per step). */
-  private struck = new Set<Enemy>();
+  private readonly comboChain: ComboChain;
   private dodgeQueued = false;
   private dodgeUntil = 0;
   private dodgeReadyAt = 0;
@@ -46,8 +53,14 @@ export class Hero extends Player {
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec);
-    this.on(Phaser.Animations.Events.ANIMATION_UPDATE, this.onAnimUpdate, this);
-    this.on(Phaser.Animations.Events.ANIMATION_COMPLETE, this.onAnimComplete, this);
+    this.comboChain = new ComboChain(
+      (spec.combo ?? []).map((step) => ({
+        key: step.key,
+        animationMs: ((step.swing.length + step.recover.length) / step.frameRate) * 1000,
+        windowStartMs: step.windowStartMs,
+        windowEndMs: step.windowEndMs,
+      })),
+    );
     const queueDodge = () => (this.dodgeQueued = true);
     scene.input.keyboard?.on('keydown-SHIFT', queueDodge);
     scene.input.keyboard?.on('keydown-K', queueDodge);
@@ -57,29 +70,55 @@ export class Hero extends Player {
     return this.scene.time.now < this.dodgeUntil;
   }
 
+  /** True while an attack animation is still playing. */
   get attacking(): boolean {
-    return this.phase !== 'none';
+    return this.comboChain.attacking;
   }
 
-  /** Name of the attack being played (e.g. '2_atk'), or null. */
+  /** Name of the attack animation being played (e.g. '2_atk'), or null. */
   get currentAttack(): string | null {
-    return this.attacking ? (this.steps[this.step]?.name ?? null) : null;
+    if (!this.attacking) return null;
+    return this.steps[this.comboChain.playingStep]?.name ?? null;
+  }
+
+  /** Remaining ms in the open combo window, or 0 when no window is open. */
+  override comboWindowRemainingMs(time: number): number {
+    return this.comboChain.remainingWindowMs(time);
   }
 
   private get steps(): ComboStep[] {
     return this.spec.combo ?? [];
   }
 
+  protected override get moveSpeed(): number {
+    return TUNING.maxRun * (this.comboChain.inWindow ? COMBO_WINDOW_SCALE : 1);
+  }
+
+  protected override get jumpSpeed(): number {
+    return TUNING.jumpVelocity * (this.comboChain.inWindow ? COMBO_WINDOW_SCALE : 1);
+  }
+
   override update(time: number, delta: number): void {
     if (this.dead) return;
-    this.readCombo();
+    this.updateCombo(time);
 
     if (this.updateDodge(time)) return;
 
     if (!this.attacking) {
       const wasGrounded = this.body.blocked.down;
       super.update(time, delta);
-      if (wasGrounded && this.body.velocity.y < -TUNING.jumpVelocity * 0.8) playSfx(this.scene, 'sfx-jump', 0.4);
+      if (wasGrounded && this.body.velocity.y < -this.jumpSpeed * 0.8)
+        playSfx(this.scene, 'sfx-jump', 0.4);
+      return;
+    }
+
+    if (this.comboChain.inWindow) {
+      // Combo window is open: allow movement/jump at 75% while the attack
+      // animation keeps playing.
+      const wasGrounded = this.body.blocked.down;
+      super.update(time, delta, true);
+      if (wasGrounded && this.body.velocity.y < -this.jumpSpeed * 0.8)
+        playSfx(this.scene, 'sfx-jump', 0.4);
       return;
     }
 
@@ -91,6 +130,10 @@ export class Hero extends Player {
     this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
   }
 
+  /**
+   * Taking a hit breaks any combo chain and cancels the current attack. The
+   * scene applies the HP damage right after this returns true.
+   */
   override hurt(fromX: number, time: number): boolean {
     const hit = super.hurt(fromX, time);
     if (hit) this.endCombo();
@@ -128,7 +171,12 @@ export class Hero extends Player {
           .setDepth(this.depth - 1)
           .setTint(0xff9a5a)
           .setAlpha(0.5);
-        this.scene.tweens.add({ targets: ghost, alpha: 0, duration: 220, onComplete: () => ghost.destroy() });
+        this.scene.tweens.add({
+          targets: ghost,
+          alpha: 0,
+          duration: 220,
+          onComplete: () => ghost.destroy(),
+        });
       }
       return true;
     }
@@ -141,65 +189,38 @@ export class Hero extends Player {
 
   /* ------------------------------------------------------------ combo */
 
-  private readCombo(): void {
-    const key = input.consumeCombo();
-    if (!key || this.isStunned(this.scene.time.now)) return;
+  private updateCombo(time: number): void {
+    const keys = input.consumeCombo();
+    const update = this.comboChain.update(time);
 
-    if (!this.attacking) {
-      if (key === this.steps[0]?.key) this.startStep(0);
-      return;
+    if (update.hitSteps.length > 0 && !this.isStunned(time)) {
+      for (const stepIndex of update.hitSteps) {
+        const step = this.steps[stepIndex];
+        if (step) this.strike(step);
+      }
     }
+    for (const stepIndex of update.startedSteps) this.startStep(stepIndex);
 
-    const next = this.steps[this.step + 1];
-    if (!next || key !== next.key) return;
-    if (this.phase === 'recover') this.startStep(this.step + 1);
-    else this.nextQueued = true;
+    // Stunned (taking a hit) or dodging: drop presses and let any hit/end above stand.
+    if (this.isStunned(time) || this.dodging) return;
+
+    for (const key of keys) {
+      const outcome = this.comboChain.press(key, time);
+      if (outcome.startedStep !== null) this.startStep(outcome.startedStep);
+    }
   }
 
   private startStep(index: number): void {
-    this.step = index;
-    this.phase = 'swing';
-    this.nextQueued = false;
-    this.hitsDone.clear();
-    this.struck.clear();
-    this.play(comboAnimKey(index, 'swing'));
+    const step = this.steps[index];
+    if (!step) return;
+
+    // Play the full swing+recover clip at its original frame rate.
+    this.play({ key: comboAnimKey(index, 'full'), frameRate: step.frameRate });
     playSfx(this.scene, 'sfx-attack', 0.45);
   }
 
   private endCombo(): void {
-    this.step = -1;
-    this.phase = 'none';
-    this.nextQueued = false;
-  }
-
-  private onAnimUpdate(
-    anim: Phaser.Animations.Animation,
-    frame: Phaser.Animations.AnimationFrame,
-  ): void {
-    if (this.phase !== 'swing' || anim.key !== comboAnimKey(this.step, 'swing')) return;
-    const index = frame.index - 1;
-    const step = this.steps[this.step];
-    if (!step?.hitFrames.includes(index) || this.hitsDone.has(index)) return;
-    this.hitsDone.add(index);
-    this.strike(step);
-  }
-
-  private onAnimComplete(anim: Phaser.Animations.Animation): void {
-    if (this.dead || this.phase === 'none') return;
-
-    if (this.phase === 'swing' && anim.key === comboAnimKey(this.step, 'swing')) {
-      if (this.nextQueued && this.step + 1 < this.steps.length) {
-        this.startStep(this.step + 1);
-      } else {
-        this.phase = 'recover';
-        this.play(comboAnimKey(this.step, 'recover'));
-      }
-      return;
-    }
-
-    if (this.phase === 'recover' && anim.key === comboAnimKey(this.step, 'recover')) {
-      this.endCombo();
-    }
+    this.comboChain.cancel();
   }
 
   /* -------------------------------------------------------------- hit */
@@ -222,12 +243,11 @@ export class Hero extends Player {
     if (!groups) return;
     for (const child of groups.enemies.getChildren()) {
       const enemy = child as Enemy;
-      if (!enemy.alive || !enemy.body || this.struck.has(enemy)) continue;
+      if (!enemy.alive || !enemy.body) continue;
       const b = enemy.body;
       const box = new Phaser.Geom.Rectangle(b.x, b.y, b.width, b.height);
       if (!Phaser.Geom.Intersects.RectangleToRectangle(area, box)) continue;
       // HP, run damage ability, coin drops and bosses are handled by the scene.
-      this.struck.add(enemy);
       game.strikeEnemy(enemy, step.damage);
     }
   }
