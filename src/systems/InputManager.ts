@@ -14,8 +14,8 @@ const JUMP_KEYS = ['KeyW', 'ArrowUp', 'KeyZ'];
 const INTERACT_KEYS = ['KeyF'];
 
 /**
- * Attack combo keys. Space starts the combo; A, S and D continue it in that
- * order (see PLAYER_SPEC.combo in src/content/player.ts).
+ * Attack combo keys. Space starts a quick attack; A, S and D chain into
+ * combos 1–3 in that order (see PLAYER_SPEC.combo in src/content/player.ts).
  */
 export type ComboKey = 'space' | 'a' | 's' | 'd';
 const COMBO_KEYS: Record<string, ComboKey> = {
@@ -38,7 +38,7 @@ class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
   private interactQueued = false;
-  private comboQueued: ComboKey | null = null;
+  private comboQueue: ComboKey[] = [];
   private touch = { left: false, right: false, jump: false };
 
   constructor() {
@@ -56,7 +56,7 @@ class InputManager {
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
       if (INTERACT_KEYS.includes(event.code)) this.interactQueued = true;
       const combo = COMBO_KEYS[event.code];
-      if (combo) this.comboQueued = combo;
+      if (combo) this.comboQueue.push(combo);
     }
   };
 
@@ -106,11 +106,12 @@ class InputManager {
     return true;
   }
 
-  /** The last combo key pressed since the previous call, or null. */
-  consumeCombo(): ComboKey | null {
-    const key = this.comboQueued;
-    this.comboQueued = null;
-    return key;
+  /** Combo keys pressed since the previous call, in press order. */
+  consumeCombo(): ComboKey[] {
+    if (this.comboQueue.length === 0) return [];
+    const keys = this.comboQueue;
+    this.comboQueue = [];
+    return keys;
   }
 
   /** Called by on-screen touch buttons. */
@@ -123,7 +124,7 @@ class InputManager {
   clearTransient(): void {
     this.jumpQueued = false;
     this.interactQueued = false;
-    this.comboQueued = null;
+    this.comboQueue = [];
   }
 
   destroy(): void {

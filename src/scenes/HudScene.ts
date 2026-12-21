@@ -104,7 +104,11 @@ export class HudScene extends Phaser.Scene {
     this.createBossBar();
     if (run.invincible) {
       this.add
-        .text(GAME.WIDTH - 62, 50, 'INVINCIBLE', { fontFamily: GAME.MONO, fontSize: '11px', color: '#ffd166' })
+        .text(GAME.WIDTH - 62, 50, 'INVINCIBLE', {
+          fontFamily: GAME.MONO,
+          fontSize: '11px',
+          color: '#ffd166',
+        })
         .setOrigin(1, 0)
         .setDepth(DEPTH.hud);
     }
