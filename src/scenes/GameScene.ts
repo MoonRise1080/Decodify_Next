@@ -179,12 +179,10 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = TUNING.gravity;
 
     if (this.finished || this.dying) {
-      bus.emit('combo:window', { remaining: 0 });
       return;
     }
 
     this.player.update(time, delta);
-    bus.emit('combo:window', { remaining: this.player.comboWindowRemainingMs(time) });
     this.carryRiders();
     this.darkness?.update();
     if (!this.hubShops?.update()) this.updatePortals();

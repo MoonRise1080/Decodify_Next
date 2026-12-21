@@ -81,11 +81,6 @@ export class Hero extends Player {
     return this.steps[this.comboChain.playingStep]?.name ?? null;
   }
 
-  /** Remaining ms in the open combo window, or 0 when no window is open. */
-  override comboWindowRemainingMs(time: number): number {
-    return this.comboChain.remainingWindowMs(time);
-  }
-
   private get steps(): ComboStep[] {
     return this.spec.combo ?? [];
   }

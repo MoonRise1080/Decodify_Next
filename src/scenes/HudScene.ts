@@ -20,7 +20,6 @@ export class HudScene extends Phaser.Scene {
   private toast!: Phaser.GameObjects.Text;
   private toastTimer?: Phaser.Time.TimerEvent;
   private gemsText!: Phaser.GameObjects.Text;
-  private comboWindowText!: Phaser.GameObjects.Text;
   private bossBar!: Phaser.GameObjects.Container;
   private bossFill!: Phaser.GameObjects.Rectangle;
   private bossName!: Phaser.GameObjects.Text;
@@ -102,21 +101,6 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
-    // Debug: remaining time in the open combo window, top right under the HUD bar.
-    this.comboWindowText = this.add
-      .text(GAME.WIDTH - 24, 68, 'COMBO WINDOW\n0 ms', {
-        fontFamily: GAME.MONO,
-        fontSize: '30px',
-        fontStyle: 'bold',
-        color: '#ffd166',
-        align: 'right',
-        backgroundColor: '#0b1220cc',
-        padding: { x: 10, y: 6 },
-        lineSpacing: 2,
-      })
-      .setOrigin(1, 0)
-      .setDepth(DEPTH.hud);
-
     this.createBossBar();
     if (run.invincible) {
       this.add
@@ -137,7 +121,6 @@ export class HudScene extends Phaser.Scene {
       bus.on('toast', ({ text }) => this.showToast(text)),
       bus.on('run:changed', () => this.refreshStats()),
       bus.on('boss:hp', ({ name, hp, max }) => this.updateBoss(name, hp, max)),
-      bus.on('combo:window', ({ remaining }) => this.updateComboWindow(remaining)),
     );
 
     if (level?.hint) {
@@ -177,11 +160,6 @@ export class HudScene extends Phaser.Scene {
       .container(GAME.WIDTH / 2, GAME.HEIGHT - 16, [bg, this.bossFill, this.bossName])
       .setDepth(DEPTH.hud)
       .setVisible(false);
-  }
-
-  private updateComboWindow(remainingMs: number): void {
-    const ms = Math.max(0, Math.ceil(remainingMs));
-    this.comboWindowText.setText(`COMBO WINDOW\n${ms} ms`).setColor(ms > 0 ? '#ffd166' : '#9fb4cc');
   }
 
   private updateBoss(name: string, hp: number, max: number): void {

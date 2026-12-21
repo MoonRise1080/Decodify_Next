@@ -92,8 +92,6 @@ export interface GameEvents {
   'boss:hp': { name: string; hp: number; max: number };
   'boss:defeated': { id: string };
   'tuning:changed': { key: string; value: number };
-  /** Debug HUD: remaining ms in the open combo window (0 when closed). */
-  'combo:window': { remaining: number };
 }
 
 /** Result handed to the ResultScene. */

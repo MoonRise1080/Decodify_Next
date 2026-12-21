@@ -89,11 +89,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return TUNING.jumpVelocity;
   }
 
-  /** Remaining ms in an open combo window; subclasses override for the debug HUD. */
-  comboWindowRemainingMs(_time: number): number {
-    return 0;
-  }
-
   override update(time: number, delta: number, freezeAnimation = false): void {
     if (this.dead) return;
 
