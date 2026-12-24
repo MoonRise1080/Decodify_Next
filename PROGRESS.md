@@ -6,7 +6,7 @@
 **Current branch:** `fix/combo_revamp` (based on `dev`, unmerged)
 **Last check:** 2026-12-21 — `npm run check` green (46 unit tests, build passes)
 
-Legend: `[ ]` not started · `[~]` in progress · `[x]` done
+Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[blocked]` waiting on team input
 
 ---
 
@@ -19,11 +19,22 @@ Legend: `[ ]` not started · `[~]` in progress · `[x]` done
 - [x] Unit tests in `tests/unit/combo.test.ts` (14 tests); README combo section updated
 - [x] Removed temporary on-screen `COMBO WINDOW` debug HUD, its `combo:window` event, and `comboWindowRemainingMs` plumbing
 - [x] `npm run check` green (typecheck, validate, 46 unit tests, build)
-- [ ] Browser playtest of combo feel and hit timing
+- [ ] Browser playtest of combo feel and hit timing (rolls into PLAN §5.4 attack responsiveness)
 - [ ] Commit cleanup and merge `fix/combo_revamp` into `dev`
 
 ### [ ] AI bonus — dynamic dialogue (PLAN §3)
 - [ ] Not started: `src/ai/dialogue.ts`, boss/captive prefetch, `I` toggle, tests, README
+
+### [ ] New post-playtest steps (PLAN §5)
+- [ ] **1. Better maps** — [blocked] waiting for team map skeletons; then write `src/levels/{hub,ghat,grove,thicket,keep}/*.json` (see PLAN §5.1)
+- [ ] **2. Updated enemy sprites (mobs + bosses)** — [blocked] waiting for team sprites; wire `src/core/creatures.ts`, `ASSET_MANIFEST`, `Boss.ts`/animations (see PLAN §5.2)
+- [ ] **3. Remove stomping** — remove stomp branch in `GameScene.handleEnemy`, `stompBounce` tuning, `Player.bounce()` if unused, docs/README wording (see PLAN §5.3)
+- [ ] **4. Attack responsiveness** — playtest-driven timing/registration, hitbox/range tuning; update combo tests/README (see PLAN §5.4)
+- [ ] **5. Fix rats** — [blocked] depends on step 2 and keep/remove rat decision; retune or remove Rat + `son2` art check (see PLAN §5.5)
+- [ ] **6. Death counter** — expose `run.deaths` in HUD / feedback; tests/README (see PLAN §5.6)
+- [ ] **7. Combo-window sound cue** — play once when a combo window opens, audio-less-safe via `playSfx` (see PLAN §5.7)
+
+Next up that is not blocked: steps 3, 6, and 7; prep step 1/2 integration once skeletons/sprites arrive.
 
 ---
 

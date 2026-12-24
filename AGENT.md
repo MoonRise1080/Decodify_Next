@@ -1,0 +1,89 @@
+# AGENT.md — Project Orientation
+
+**Decodify: The Curse of Haradhon** is a 2D roguelike action platformer built with **Phaser 3 + TypeScript + Vite** for the **Decode December: Online Preliminary Hackathon**.
+
+Use this file for the codebase mental model. Use the other docs for planning and behavior:
+
+1. **`PLAN.md`** — locked decisions, workstreams, and current phase requirements.
+2. **`PROGRESS.md`** — what is done, in progress, blocked, or waiting on team input. Check its top section first.
+3. **`README.md`** — player-facing features, controls, credits, and scripts. Update it for player-visible changes.
+4. **`docs/*.md`** — starter guides and format references. Read-only: do not edit anything under `docs/`.
+
+`PLAN.md` and `PROGRESS.md` are local planning trackers; keep edits local per `PLAN.md` §0.
+
+---
+
+## Stack and commands
+
+- Node **>= 22.12**, Phaser **3.90**, Vite **8**, TypeScript **5.9** (strict, path alias `@/*` → `src/*`), Vitest **5**, Playwright, Prettier.
+- `npm run dev` — Vite dev server on port 5173 (optional `/llm` proxy for AI config).
+- `npm run validate` — validate all level JSON.
+- `npm run typecheck` — `tsc --noEmit`.
+- `npm test` — unit tests in `tests/unit/`.
+- `npm run test:e2e` — Playwright smoke tests (requires `npx playwright install chromium` once).
+- `npm run build` / `npm run preview` — production build to `dist/` / serve it.
+- `npm run check` — submission gate: identity/secret checks + validate + typecheck + tests + build. Must pass before handoff.
+- `npm run format` — Prettier.
+
+## Repository map
+
+```text
+src/
+  main.ts                 Phaser config, scene registration, window.__DECODIFY__
+  types.ts                Framework-free shared types (LevelDef, Theme, GameEvents, RunResult)
+
+  config/                 Game constants, physics tuning, themes, run/ability numbers,
+                          asset manifest, hub pixel layout
+  content/                Entity factory registration, PLAYER_SPEC hero/combo data, STORY text
+  core/                   EventBus, entity Registry, animations, creature strips/placeholders,
+                          generated textures, audio, backgrounds, portal previews
+  data/legend.ts          Tile character → TileKind helpers
+  levels/                 WORLDS registry + level JSON (hub, ghat, grove, thicket, keep)
+  entities/               Player/Hero, Enemy, enemies/Creatures, Boss, Captive, Npc,
+                          Portal, pickups, hazards, springs, moving platforms
+  scenes/                 Boot/Preload/Title, Game, Hud, LevelSelect, Pause, Result,
+                          Shop, Ending
+  systems/                RunState, GameState, SaveManager, InputManager, ComboChain,
+                          LevelManager, HubShops, Darkness
+  ai/client.ts            Optional OpenAI-compatible client (ask/askJson/askLines)
+  ui/                     Button, TouchControls, TuningPanel
+  utils/                  math helpers, validateLevel
+
+scripts/                  validate-levels.ts, verify-submission.ts
+tests/unit/               Vitest unit tests
+tests/e2e/smoke.spec.ts   Playwright smoke tests
+public/audio/             Optional audio files
+```
+
+## Architecture mental model
+
+- **Boot flow:** `BootScene` creates generated placeholder textures, loads tuning overrides, then `PreloadScene` loads discovered assets/audio, registers hero/creature animations, and starts `TitleScene`. Title starts a fresh run in `Game` (`hub`); Level Select builds cards from `WORLDS` and starts `Game` for the chosen level.
+- **`GameScene`** is the level runtime: resolves theme/background → `LevelManager` builds tiles, merged collision bodies, and objects → creates the player via `createPlayer` → adds optional hub shops/darkness → wires collisions/input → launches parallel `HudScene`. It owns transitions for portal travel, death, level clear, and the ending.
+- **`HudScene`** is a parallel scene that listens on the global typed `bus` (`src/core/EventBus.ts`) and renders `run` state, boss bar, toasts, and touch controls. Scenes never rely on each other's Phaser events for cross-scene communication.
+- **Global singletons:** `run` (`src/systems/RunState.ts`, roguelike run state), `gameState` (legacy starter state for lives/score/per-level coins), `save` (`SaveManager`, `localStorage` progress), `input` (`InputManager`), `bus` (`EventBus`), and mutable `TUNING` (`src/config/physics.ts`).
+- **Levels:** JSON files follow the schema in `src/types.ts` and `docs/LEVEL_FORMAT.md`: `map` characters map through `legend` to tile kinds (`solid`, `oneway`, `spike`, `spring`, `water`, `thorns`); `objects` are spawned via `createEntity` using factories registered in `src/content/index.ts` and `src/content/world.ts`. Object coordinates in JSON are tile units; `LevelManager` converts them to pixel centers before calling factories.
+- **Entities:** `Player` handles movement/jump/hurt/death physics; `Hero` extends it with the combo chain, dodge, hitboxes, and hit registration. `Enemy` is the base for creatures and bosses; `Boss` emits HP/defeat events that `GameScene` turns into captive rescue, rewards, and progression.
+- **Pure logic:** keep timing/state worth unit testing in Phaser-free modules under `src/systems/` (e.g. `ComboChain`, `RunState`), not inside scenes. Level JSON validation lives in `src/utils/validateLevel.ts` and `scripts/validate-levels.ts`.
+- **Assets:** files under `src/assets/**` are discovered via `import.meta.glob` in `src/config/assets.ts`; missing art falls back to generated placeholders. Creature strips are described by `CREATURES` in `src/core/creatures.ts`. Optional audio in `public/audio/` is loaded in `BootScene.ts`; `playSfx`/`playMusic` in `src/core/audio.ts` no-op when the key is absent, and `M` toggles persisted mute.
+- **AI:** `src/ai/client.ts` is the only AI transport today. It reads endpoint/key/model from Vite env (`.env.example`), fails silently with `null`, and is reached in dev through the `/llm` proxy in `vite.config.ts`. Runtime AI behavior, if added, must never block the game loop.
+
+## Non-obvious gotchas
+
+- **Run state vs old state:** use `run` (`RunState`) for run economy, HP, abilities, deaths, cleared levels, and judge mode. `gameState` is retained legacy starter state for lives/score/per-level counters; do not add Save v2 or conflicting state contracts.
+- **Scene cleanup:** unsubscribe `bus` handlers and scene/input listeners on scene `shutdown` (see `HudScene`, `GameScene`, `Portal`, `Npc`); scenes restart often (death, retry, portal travel, judge mode).
+- **Scenes expose `window.__DECODIFY__`** for Playwright/devtools; e2e tests use it to inspect/start scenes. Existing e2e assumptions include level ids `hub`, `ghat`, `grove`, `thicket`, `keep` and Level Select judge unlocking.
+- **Level Select layout** is sized for the current five cards (Hub + four worlds); update it and tests if level count changes.
+- **Test/port quirks:** `vitest.config.ts` uses `pool: 'threads'` because `forks` can fail on newer Node releases. Playwright builds and previews on port `4317`.
+- **Assets/audio absence must stay safe:** missing files must not produce broken loads or crash boot. Add new assets through the manifest or `CREATURES` rather than hard-coded paths.
+- **Strict TypeScript:** `noImplicitOverride` and `noFallthroughCasesInSwitch` are on; use `override` when overriding base methods.
+- **Level edits:** every level must pass `npm run validate`; gameplay-critical placements (hub portals tied to `src/config/hub.ts`, captives, bosses, exits) must remain reachable.
+- **Audio:** prefer `playSfx` over raw `scene.sound.play` so missing audio remains a silent no-op.
+- **Tuning panel:** `` ` `` / `~` opens the live physics panel; mutable `TUNING` values persist locally via `decodify.tuning.v1`.
+
+## Verification
+
+- Run `npm run check` before handing off.
+- After level JSON changes, run `npm run validate` and playtest the affected level.
+- Unit-test pure logic changes in `tests/unit/`; update tests and `README.md` when timings, controls, or visible behavior change.
+- Use `npm run test:e2e` for smoke coverage after installing Chromium.
+- Check the top of `PROGRESS.md` before starting and update it/`PLAN.md` locally when a planned phase changes state.

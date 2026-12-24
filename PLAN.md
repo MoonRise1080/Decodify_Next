@@ -1,8 +1,9 @@
 # Decodify: The Curse of Haradhon (Execution Plan)
 
-> This file and `PROGRESS.md` are local planning trackers. They are listed in `.gitignore` and must not be committed.
+> This file and `PROGRESS.md` are local planning trackers. Do not stage or commit them.
+> `.gitignore` stays as-is per the team decision.
 >
-> The game is already merged into `dev` (hub, four levels, bosses, shops, combat, art, audio). This plan covers the remaining work agreed after the merge.
+> The game is already merged into `dev` (hub, four levels, bosses, shops, combat, art, audio). This plan covers the remaining work agreed after the merge, including the new post-playtest steps in §5.
 
 ---
 
@@ -10,8 +11,10 @@
 
 1. **Use `RunState` as-is.** `src/systems/RunState.ts` is the single source of truth for the run: coins, gems, HP, ability levels, `cleared`, `deaths`, judge mode (`allOpen`, `invincible`). Do not add Save v2, migrations, `getHeroStats()`, `Damageable`, or the old four-weapon/skill contracts from the earlier lane plan. All new code reads `run`.
 2. **Implement the AI bonus as dialogue only.** No generated-level button in this pass; see §3.
-3. **Keep `PLAN.md` and `PROGRESS.md` in `.gitignore`.** They stay local; do not delete them or commit them.
-4. **Revamp the hero combo** to the timestamp-driven timings in §4.
+3. **Keep `PLAN.md` and `PROGRESS.md` local.** Do not delete them or commit them. Leave `.gitignore` as-is.
+4. **Keep the hero combo timings in §4 as the baseline.** The playtest-driven attack responsiveness pass in §5.4 may adjust timing, registration, and hitboxes.
+5. **Remove stomping entirely** (§5.3). Enemies take damage only from hero attacks.
+6. **New assets and map skeletons come from the team.** Step 1 waits for map skeletons; step 2 waits for enemy/boss sprites. Do not invent final layouts or art in advance.
 
 Still-standing hackathon constraints:
 
@@ -21,15 +24,16 @@ Still-standing hackathon constraints:
 - No API keys in `src/`; never commit `.env.local`.
 - The game must boot and finish with the AI server/gateway **off**.
 - Do not edit `docs/*.md`. Every level and boss stays reachable via Level Select + `U`.
-- Audio-less/asset-less fallbacks still boot cleanly.
+- Audio-less/asset-less fallbacks still boot cleanly and show no console errors.
 
 ---
 
 ## 1. Git and repository housekeeping
 
-- `.gitignore` includes `/PLAN.md` and `/PROGRESS.md`.
-- Keep `PLAN.md` and `PROGRESS.md` updated locally as work proceeds; they are not part of commits.
+- Keep `PLAN.md` and `PROGRESS.md` updated locally as work proceeds; do not stage or commit them.
+- Leave `.gitignore` unchanged.
 - No changes to `docs/*.md`.
+- Keep each step on its own branch (or a clearly scoped branch) and merge into `dev` only after `npm run check` is green and the relevant playtest is done.
 
 ---
 
@@ -42,6 +46,8 @@ Still-standing hackathon constraints:
 ---
 
 ## 3. AI bonus — dynamic dialogue (dialogue only)
+
+**Status:** not started.
 
 **Goal:** AI-generated boss taunts and captive/rescue lines that react to the current run, with authored `STORY` lines as the immediate fallback.
 
@@ -90,7 +96,7 @@ Offline rules:
 
 ## 4. Combo revamp
 
-**Status (2026-12-21):** implemented on `fix/combo_revamp` (unmerged), `npm run check` green. The temporary on-screen combo-window debug HUD has been removed. Remaining: browser playtest of combo feel/hit timing and merge into `dev`.
+**Status (2026-12-21):** implemented on `fix/combo_revamp` (unmerged), `npm run check` green. The temporary on-screen combo-window debug HUD has been removed. Remaining: browser playtest of combo feel/hit timing and merge into `dev`. The new attack-responsiveness pass (§5.4) and combo-window sound cue (§5.7) build on this work.
 
 ### Target behaviour
 
@@ -130,8 +136,96 @@ Rules:
 
 ---
 
-## 5. Cut list / later ideas
+## 5. New steps (post-playtest workstream)
+
+Implement in the order below unless a step is blocked on team input. Steps 3, 6, and 7 can start immediately; step 1 waits for map skeletons, step 2 waits for sprites, and step 5 depends on the step 2/rat decision.
+
+### 5.1 Better maps — create JSON from team skeletons
+
+**Status:** waiting on team skeletons.
+
+**Input:** the team provides map skeletons (layout/rooms) for the levels. Do not finalize layouts before those arrive.
+
+**Work:**
+
+- Turn each provided skeleton into engine-ready JSON in `src/levels/{hub,ghat,grove,thicket,keep}/` (`hub.json`, `ghat.json`, `grove.json`, `thicket.json`, `keep.json`), keeping existing level IDs, names, themes, and `src/levels/worlds.ts` wiring unless the team asks to add/remove a level. (Read `docs/LEVEL_FORMAT.md`; do not edit it.)
+- For each map: equal-length rows, `legend` entries for every non-empty tile char, valid `playerStart` (not inside a solid), `objects` at tile coordinates, and the level's `hint`.
+- Preserve gameplay-critical placements while translating the skeleton: hub portals aligned with the hub background (`src/config/hub.ts` / `entities/backgrounds/build_hub.py`), each level's captive, boss, coins/gem, moving platforms, hazards (`water`, `thorns`), springs, and enemies. Every level must remain finishable via its boss/exit flow and all levels reachable with `U`.
+- Verify traversal: no impossible jumps, soft-locks, spawn-in-wall, or unreachable captive/boss/exit; hazards and pits respawn as expected.
+- Run `npm run validate` and `npm run check`; playtest all five levels through Level Select (and portal flow from the Hub).
+
+### 5.2 Updated enemy sprites — mobs and bosses
+
+**Status:** waiting on team sprites.
+
+**Input:** the team provides updated sprite art for mobs and bosses. Confirm sheet/strip format, frame size, frame count, rows, and intended animation fps before wiring.
+
+**Work:**
+
+- Add the provided files under `src/assets/` (`enemy-slime/`, `enemy-rat/`, `enemy-bat/`, `enemy-mimic/`, plus any new boss-specific art assets).
+- Update `src/core/creatures.ts` (`CREATURES` entries: `key`, `file`, `frame`, `frames`, `fps`, `body` hitbox) and `ASSET_MANIFEST` in `src/config/assets.ts` if a file needs explicit spritesheet `frame` metadata. Keep placeholder fallbacks so missing art never breaks boot.
+- Update `src/entities/bosses/Boss.ts` (`BOSSES`) if bosses get dedicated art keys, scales, hitboxes, animation names, or patterns; keep `son1`–`son3` and `haradhon` IDs, HP/contact balance reviewed with playtest.
+- Check `src/core/animations.ts`, `fitBody()`, boss scaling/aura/tints, and boot/preload loading (`import.meta.glob`); ensure every sheet registers all frames and loops correctly.
+- Verify missing-asset fallback, `npm run check`, and visual playtest of every mob and boss in its level with no console errors.
+
+### 5.3 Remove stomping
+
+**Work:**
+
+- Remove the stomp branch in `src/scenes/GameScene.ts` (`handleEnemy`): landing on an enemy no longer bounces the hero or damages the enemy. Falling onto an enemy follows normal contact damage (`hurt` + `damagePlayer`), except in judge/invincible mode where enemies pass through harmlessly.
+- Remove stomp-only code/settings: `stompBounce` from `src/config/physics.ts` (`TUNING` and `TUNING_META`), and `Player.bounce()` if nothing else uses it (spring bounce stays). Update `strikeEnemy` doc comment (attacks only; no default 1 damage from a stomp).
+- Update comments/README wording that describe enemies as stompable (e.g. `Enemy.ts`, README controls table). Do not edit `docs/*.md`.
+- Verify `npm run check`; playtest: falling on a mob/boss hurts the hero and leaves the enemy alive; combo attacks still damage/kill; springs still bounce.
+
+### 5.4 Attack responsiveness — playtest tuning
+
+**Status:** pending playtesting; coordinate with §4 combo baseline and §5.2 sprites.
+
+**Goal:** make attacks feel responsive and fair. Adjust attack registration timing, hitboxes, reach/range, and animation timing based on playtest results.
+
+**Suspect areas / levers:**
+
+- `src/content/player.ts`: `PLAYER_SPEC.combo` hitboxes (`reach`, `back`, `height`), `frameRate`, `swing`/`recover` frame counts, and `windowStartMs`/`windowEndMs`.
+- `src/entities/Hero.ts` + `src/systems/ComboChain.ts`: currently hits register only when the full swing+recover animation finishes (`hitSteps` at animation end). Consider registering each step's hit on its impact/active frame (or earlier in the clip) while preserving at-most-once per enemy per step, queued attacks, invalid-press cancel, Space reset, and hurt/dodge/death cancel rules.
+- Keep attack animation/rooting/facing behavior consistent with §4; preserve `currentAttack`, `attacking`, `lastHitbox` debug API unless intentionally updated.
+- Update `tests/unit/combo.test.ts` to mirror any timing/registration changes; add cases for early impact registration/one-hit-per-step if introduced.
+- Update README combo timings/rules if they change.
+- Playtest all four steps against mobs and bosses; check no double hits, unfair boss hits, or dead inputs; `npm run check` green.
+
+### 5.5 Fix rats
+
+**Status:** blocked on §5.2 and the decision whether to keep the rat enemy.
+
+**Current context:** `Rat` in `src/entities/enemies/Creatures.ts` has HP 2, patrol 70 px/s, detects the hero within `|dx| < 240` and `|dy| < 48`, then charges at 240 px/s for 900 ms; body is small (`34×16` at scale 1.1). `son2` boss uses the rat art at scale 3.4 with the `charge` pattern.
+
+**Work:**
+
+- After new sprites arrive, decide with the team whether rats stay. If **removed**: remove `Rat` from `Creatures.ts`, `enemy.rat` registrations (`src/content/world.ts` / `content/index.ts`), level objects (coordinate with §5.1 maps), `CREATURES.rat` + asset references, and switch/replace `son2`'s boss art/pattern if needed.
+- If **kept**: retune so rats are fast/threatening but hittable — reduce charge/patrol speed, add/keep a readable telegraph and charge cooldown, widen the body/hurtbox if art allows, and align hitbox with new sprites. Coordinate with §5.4 attack range/hitbox tuning.
+- Playtest in Grove/Thicket/Keep and against `son2`; update tests/README if behavior/data changes; `npm run check` green.
+
+### 5.6 Death counter
+
+**Work:**
+
+- Use the existing `run.deaths` in `src/systems/RunState.ts` as the source of truth (incremented by `die()`, reset by `reset()`); no Save v2 or migration.
+- Display it clearly: show a death count in the game HUD (`src/scenes/HudScene.ts`, refreshed via `run:changed` / `run:died`) and show it on the post-death/return feedback or Level Select summary if space allows. Default is the current-run count; confirm if a persistent lifetime count is wanted separately.
+- Ensure the counter updates immediately on death and resets correctly on a fresh game.
+- Add/update tests (`tests/unit/runState.test.ts` if needed), update README HUD description, and run `npm run check`.
+
+### 5.7 Combo-window sound cue
+
+**Work:**
+
+- Add an audible cue whenever a combo window opens (the transition from closed to open after a step's key press), once per window opening; no spam while the window stays open, and no cue for an ended/cancelled chain.
+- Drive it from an explicit edge/event (e.g., `ComboChain` exposes a window-opened signal or `Hero.updateCombo` detects `!wasOpen && inWindow`) and play through `playSfx(scene, 'sfx-combo-window', …)` so it respects mute and stays silent when audio is missing. Add the optional audio load in `src/scenes/BootScene.ts` (and/or a short synthesized WebAudio fallback so the cue works asset-less).
+- Keep the visual window hidden per §4 (audio-only cue unless a visual cue is explicitly requested later).
+- Test: audio-less boot has no errors, mute works, cue fires once per window and not during invalid/cancelled chains; `npm run check` green; update README audio/controls notes if needed.
+
+---
+
+## 6. Cut list / later ideas
 
 - AI-generated bonus level from Level Select (`askJson` + `validateLevel` + `registerLevel`) — only after dialogue is solid.
 - Serverless `/api/llm` proxy for static production builds — optional; local dev gateway is sufficient for judging.
-- Any further polish is bug fixes only once the two workstreams above are green.
+- Any further polish is bug fixes only once the workstreams above are green.
