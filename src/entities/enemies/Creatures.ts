@@ -72,7 +72,7 @@ export class Rat extends Creature {
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, 'rat', 1.1);
-    this.hp = 2;
+    this.hp = 1; // any hit kills
     this.points = 100;
   }
 
