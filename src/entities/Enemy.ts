@@ -55,11 +55,12 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /**
    * Take a hit. Returns true when this hit killed the enemy.
-   * A short grace window stops one swing from hitting twice.
+   * A short grace window stops one swing from hitting twice. Keep it below the
+   * quick attack's 160 ms impact, or a Space right after another hit is lost.
    */
   hit(damage: number, fromX: number): boolean {
     if (!this.alive || this.scene.time.now < this.hitUntil) return false;
-    this.hitUntil = this.scene.time.now + 220;
+    this.hitUntil = this.scene.time.now + 120;
     this.hp -= damage;
     if (this.hp <= 0) {
       this.kill();

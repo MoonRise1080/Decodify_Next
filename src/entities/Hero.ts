@@ -25,13 +25,13 @@ const COMBO_WINDOW_SCALE = 0.75;
  *   Space → A → S → D combo 3      → chain ends
  *
  * Every attack plays its animation at its configured frame rate. Each step's
- * hitbox only lands when its attack animation finishes. Combo windows are fixed
+ * hit lands once, on its impact frame. Combo windows are fixed
  * timelines measured from the key press that started the step, whether the
  * animation has finished or not; pressing the next key inside its window queues
  * that attack behind the currently playing animation, so queued attacks play in
- * order and each lands its hit at the end of its own animation. Space (quick
- * attack) is always available, breaks any active chain/window, clears the queue
- * and restarts the quick attack. An invalid A/S/D press cancels further chaining
+ * order. Space (quick attack) is always available and begins a fresh chain: it
+ * interrupts A, S and D, and during a quick attack it queues the next one (at
+ * most one) instead of restarting. An invalid A/S/D press cancels further chaining
  * while the valid active/queued attacks still play out. Taking a hit breaks the
  * chain; the damage is applied by the scene through `hurt` (see `Hero.hurt` and
  * `GameScene.handleEnemy`). Timings, animation frames and hit areas are data in
@@ -57,6 +57,7 @@ export class Hero extends Player {
       (spec.combo ?? []).map((step) => ({
         key: step.key,
         animationMs: ((step.swing.length + step.recover.length) / step.frameRate) * 1000,
+        hitMs: (step.hitFrame / step.frameRate) * 1000,
         windowStartMs: step.windowStartMs,
         windowEndMs: step.windowEndMs,
       })),
