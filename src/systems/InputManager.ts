@@ -10,6 +10,8 @@ const LEFT_KEYS = ['ArrowLeft'];
 const RIGHT_KEYS = ['ArrowRight'];
 const DOWN_KEYS = ['ArrowDown'];
 const JUMP_KEYS = ['KeyW', 'ArrowUp', 'KeyZ'];
+/** A new press of one of these cancels an attack (see Hero.updateMoveCancel). */
+const MOVE_KEYS = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...JUMP_KEYS]);
 /** Interact: enter portals (later: talk, shop). */
 const INTERACT_KEYS = ['KeyF'];
 
@@ -38,6 +40,7 @@ class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
   private interactQueued = false;
+  private moveQueued = false;
   private comboQueue: ComboKey[] = [];
   private touch = { left: false, right: false, jump: false };
 
@@ -55,6 +58,7 @@ class InputManager {
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
       if (INTERACT_KEYS.includes(event.code)) this.interactQueued = true;
+      if (MOVE_KEYS.has(event.code)) this.moveQueued = true;
       const combo = COMBO_KEYS[event.code];
       if (combo) this.comboQueue.push(combo);
     }
@@ -106,6 +110,13 @@ class InputManager {
     return true;
   }
 
+  /** Returns true once per new left, right or jump press; holding a key does not repeat it. */
+  consumeMovePress(): boolean {
+    const pressed = this.moveQueued;
+    this.moveQueued = false;
+    return pressed;
+  }
+
   /** Combo keys pressed since the previous call, in press order. */
   consumeCombo(): ComboKey[] {
     if (this.comboQueue.length === 0) return [];
@@ -116,6 +127,7 @@ class InputManager {
 
   /** Called by on-screen touch buttons. */
   setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
+    if (down && !this.touch[action]) this.moveQueued = true;
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
   }
@@ -124,6 +136,7 @@ class InputManager {
   clearTransient(): void {
     this.jumpQueued = false;
     this.interactQueued = false;
+    this.moveQueued = false;
     this.comboQueue = [];
   }
 

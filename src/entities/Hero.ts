@@ -40,6 +40,8 @@ const COMBO_WINDOW_SCALE = 0.75;
  * While an attack animation plays the hero slides to a stop and cannot jump or
  * turn. While a combo window is open, movement is allowed at 75% move speed
  * and 75% jump power (the attack animation keeps playing while moving).
+ * Outside a window, a new arrow or jump press cancels the attack and the chain
+ * so the hero can move; a hit that has not landed yet is lost.
  */
 export class Hero extends Player {
   private readonly comboChain: ComboChain;
@@ -96,6 +98,7 @@ export class Hero extends Player {
 
   override update(time: number, delta: number): void {
     if (this.dead) return;
+    this.updateMoveCancel();
     this.updateCombo(time);
 
     if (this.updateDodge(time)) return;
@@ -185,6 +188,17 @@ export class Hero extends Player {
 
   /* ------------------------------------------------------------ combo */
 
+  /** Runs before this frame's combo keys, so pressing an arrow and Space together attacks. */
+  private updateMoveCancel(): void {
+    if (this.attacking && this.comboChain.inWindow) {
+      // Already moving at 75%. If the key is still held when the window closes,
+      // the press is still queued and cancels then, so the hero is not stopped.
+      if (!input.left && !input.right) input.consumeMovePress();
+      return;
+    }
+    if (input.consumeMovePress() && this.attacking) this.comboChain.cancelToMove();
+  }
+
   private updateCombo(time: number): void {
     const keys = input.consumeCombo();
     const update = this.comboChain.update(time);
@@ -202,6 +216,8 @@ export class Hero extends Player {
 
     for (const key of keys) {
       const outcome = this.comboChain.press(key, time);
+      // The latest press wins: an accepted attack overrides an earlier move press.
+      if (outcome.result !== 'ignored' && outcome.result !== 'cancelled') input.consumeMovePress();
       if (outcome.startedStep !== null) this.startStep(outcome.startedStep);
     }
   }

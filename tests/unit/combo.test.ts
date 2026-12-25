@@ -356,3 +356,55 @@ describe('ComboChain Space and cancellation', () => {
     expect(c.update(900)).toEqual(NONE);
   });
 });
+
+describe('ComboChain cancelToMove', () => {
+  it('drops the attack, the queue and a hit that has not landed', () => {
+    const c = chain();
+    c.press('space', 0);
+    c.update(300);
+    c.press('a', 300);
+    c.update(500); // A is playing and lands at ~856.667
+    c.cancelToMove();
+    expect(c.attacking).toBe(false);
+    expect(c.active).toBe(false);
+    expect(c.update(1440)).toEqual(NONE);
+    // Only a cancelled quick attack makes the next Space wait.
+    expect(c.press('space', 1441)).toEqual({ result: 'started', startedStep: 0 });
+  });
+
+  it('a quick attack after a cancelled one waits for its end, leaving the hero free to move', () => {
+    const c = chain();
+    c.press('space', 0);
+    expect(c.update(170).hitSteps).toEqual([0]);
+    c.cancelToMove();
+    expect(c.press('space', 200)).toEqual({ result: 'queued', startedStep: null });
+    expect(c.press('space', 250)).toEqual({ result: 'queued', startedStep: null });
+    expect(c.attacking).toBe(false);
+    expect(c.update(439)).toEqual(NONE);
+    expect(c.update(440)).toEqual({ hitSteps: [], startedSteps: [0], ended: false });
+    expect(c.attacking).toBe(true);
+    expect(c.update(600)).toEqual({ hitSteps: [0], startedSteps: [], ended: false });
+  });
+
+  it('A pressed while the quick attack waits stays queued behind it', () => {
+    const c = chain();
+    c.press('space', 0);
+    c.update(100);
+    c.cancelToMove();
+    c.press('space', 110); // A window 310–610
+    c.update(350);
+    expect(c.press('a', 350)).toEqual({ result: 'advanced', startedStep: null });
+    expect(c.update(440).startedSteps).toEqual([0]);
+    expect(c.update(880)).toEqual({ hitSteps: [0], startedSteps: [1], ended: false });
+  });
+
+  it('hurt, dodge or death also drops a waiting quick attack', () => {
+    const c = chain();
+    c.press('space', 0);
+    c.update(100);
+    c.cancelToMove();
+    c.press('space', 200);
+    c.cancel();
+    expect(c.update(440)).toEqual(NONE);
+  });
+});

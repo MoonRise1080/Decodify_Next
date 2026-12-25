@@ -74,6 +74,8 @@ export class ComboChain {
   private now = 0;
   /** True after an invalid A/S/D press: chain cannot advance further, only play out. */
   private cancelledFlag = false;
+  /** After `cancelToMove`: a quick attack pressed before this time waits for it. */
+  private readyAt = 0;
 
   constructor(private readonly steps: readonly ComboChainStep[]) {}
 
@@ -141,13 +143,15 @@ export class ComboChain {
     const firstKey = this.steps[0]?.key;
     if (firstKey && key === firstKey) {
       const playingQuick = this.activeAnim?.step === 0 ? this.activeAnim : null;
+      const readyAt = this.readyAt;
       if (this.inputStep >= 0 || this.activeAnim || this.pending.length > 0 || this.cancelledFlag) {
         this.cancel();
       }
       this.inputStep = 0;
       this.inputStepStartedAt = time;
-      if (playingQuick) {
+      if (playingQuick || time < readyAt) {
         this.activeAnim = playingQuick;
+        this.readyAt = readyAt;
         this.pending = [0];
         return { result: 'queued', startedStep: null };
       }
@@ -168,7 +172,7 @@ export class ComboChain {
 
     this.inputStep = nextIndex;
     this.inputStepStartedAt = time;
-    if (!this.activeAnim) {
+    if (!this.activeAnim && this.pending.length === 0) {
       this.startAnimation(nextIndex, time);
       return { result: 'advanced', startedStep: nextIndex };
     }
@@ -190,6 +194,15 @@ export class ComboChain {
 
     if (this.inputStep < 0 && !this.activeAnim && this.pending.length === 0) {
       return { hitSteps, startedSteps, ended: false };
+    }
+
+    // A quick attack that waited out a move cancel.
+    if (!this.activeAnim && time >= this.readyAt) {
+      const waiting = this.pending.shift();
+      if (waiting !== undefined) {
+        this.startAnimation(waiting, this.readyAt);
+        startedSteps.push(waiting);
+      }
     }
 
     while (this.activeAnim) {
@@ -241,6 +254,18 @@ export class ComboChain {
     this.activeAnim = null;
     this.pending = [];
     this.cancelledFlag = false;
+    this.readyAt = 0;
+  }
+
+  /**
+   * Cancel the attack and the chain so the hero can move. A cancelled quick
+   * attack keeps its rhythm: the next one starts no earlier than this one would
+   * have ended, so cancelling frees movement without speeding up attacks.
+   */
+  cancelToMove(): void {
+    const readyAt = this.activeAnim?.step === 0 ? this.activeAnim.endsAt : 0;
+    this.cancel();
+    this.readyAt = readyAt;
   }
 
   private isWindowOpen(time: number): boolean {
