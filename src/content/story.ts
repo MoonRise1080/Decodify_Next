@@ -60,5 +60,7 @@ export const STORY = {
   },
 
   death: 'The curse drags you home. Only a tithe of gold survives.',
+  /** Hint when entering a level that is already cleared. */
+  revisit: 'The curse has left, but its creatures have not. A portal home waits at the far end.',
   ending: ['The curse is broken.', 'Haradhon and his three sons walk home together.'],
 } as const;

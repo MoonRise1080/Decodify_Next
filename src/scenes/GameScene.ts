@@ -26,6 +26,7 @@ import type { Captive } from '@/entities/Captive';
 import { Gem } from '@/entities/Gem';
 import { Darkness } from '@/systems/Darkness';
 import { HubShops } from '@/systems/HubShops';
+import { revisitLevel } from '@/systems/Revisit';
 import { run } from '@/systems/RunState';
 
 /** Base run speed before the speed ability, captured once (after tuning overrides load). */
@@ -83,12 +84,14 @@ export class GameScene extends Phaser.Scene {
 
   create(data: GameSceneData): void {
     const levelId = data.levelId ?? gameState.currentLevelId;
-    const def = getLevel(levelId);
-    if (!def) {
+    const base = getLevel(levelId);
+    if (!base) {
       this.scene.start(SCENES.LEVEL_SELECT);
       return;
     }
 
+    // A level cleared this run comes back without its boss and captive.
+    const def = run.cleared.has(base.id as LevelId) ? revisitLevel(base) : base;
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
@@ -142,7 +145,7 @@ export class GameScene extends Phaser.Scene {
     this.setupCollisions();
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
-    this.scene.launch(SCENES.HUD, { levelId: def.id });
+    this.scene.launch(SCENES.HUD, { levelId: def.id, hint: def.hint });
     this.scene.bringToTop(SCENES.HUD);
 
     bus.emit('level:started', {

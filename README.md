@@ -81,6 +81,7 @@ The two starter levels were replaced by these five.
 - **Roguelike run.** Every run starts in the village. Only Portal I is open at first; each cleared world opens the next portal.
 - **Death rule.** At 0 HP the hero dies and wakes in the village. **Gems are lost and only 10% of your coins are kept.** Your ability levels, open shops and open portals stay until you start a new run.
 - **Boss → cage → rescue.** Each son keeps a villager in a cage. When the boss falls, the cage opens; touch the villager to free them and finish the world.
+- **Return visits.** A world you already cleared has no boss, villager or gem. Its arena fills with extra enemies that drop coins, and a portal at the far end takes you back to the village (`F`).
 - **Powers on rescue.** World I grants **Speed**, World II grants **Damage**, and World III grants a big **Max HP** boost (+3 levels).
 - **Shops.** A rescued villager reopens their shop in the village, with a trader at the counter.
   - Coins buy a **normal boost** (+1 level; price = 8 × current level).
@@ -106,6 +107,7 @@ The two starter levels were replaced by these five.
 | Area | Files |
 | :--- | :--- |
 | Run state, abilities, death rule, judge mode | `src/systems/RunState.ts`, `src/config/run.ts` |
+| Return visits to cleared levels | `src/systems/Revisit.ts` |
 | Hero and combo | `src/entities/Hero.ts`, `src/content/player.ts` |
 | Enemies and bosses | `src/entities/enemies/Creatures.ts`, `src/entities/bosses/Boss.ts`, `src/entities/Enemy.ts` |
 | Villagers, gems, portals | `src/entities/Captive.ts`, `src/entities/Gem.ts`, `src/entities/Portal.ts` |

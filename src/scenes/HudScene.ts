@@ -31,7 +31,8 @@ export class HudScene extends Phaser.Scene {
     super(SCENES.HUD);
   }
 
-  create(data: { levelId?: string }): void {
+  /** `hint` overrides the level's own (a return visit has a different one). */
+  create(data: { levelId?: string; hint?: string }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
 
@@ -123,8 +124,9 @@ export class HudScene extends Phaser.Scene {
       bus.on('boss:hp', ({ name, hp, max }) => this.updateBoss(name, hp, max)),
     );
 
-    if (level?.hint) {
-      this.time.delayedCall(400, () => this.showToast(level.hint ?? ''));
+    const hint = data.hint ?? level?.hint;
+    if (hint) {
+      this.time.delayedCall(400, () => this.showToast(hint));
     }
 
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
