@@ -161,12 +161,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
   }
 
-  /** A stomp bounce. Refills the jump so chaining feels good. */
-  bounce(strength = TUNING.stompBounce): void {
-    this.body.setVelocityY(-strength);
-    this.jumpCutDone = true;
-  }
-
   /**
    * Extension hook for extra air jumps.
    *

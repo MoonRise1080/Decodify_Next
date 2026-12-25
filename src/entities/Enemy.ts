@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 
 /**
- * Base class for anything the player can stomp.
+ * Base class for anything the player can attack.
  *
  * Subclasses implement `tick(time, delta)` and get physics, death handling and
  * a squashed "defeated" animation for free.
@@ -16,7 +16,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   points = 100;
   /** How fast the enemy patrols, px/s. */
   speed = 60;
-  /** Hit points. Attacks and stomps subtract the hero's damage. */
+  /** Hit points. The hero's attacks subtract their damage. */
   hp = 1;
   /** Damage dealt to the hero on contact. */
   contactDamage = 1;
@@ -89,7 +89,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (!this.body.allowGravity) this.body.setVelocityY(0);
   }
 
-  /** Stomped: flatten, fade, then remove. */
+  /** Defeated: flatten, fade, then remove. */
   kill(): void {
     if (!this.alive) return;
     this.alive = false;

@@ -52,7 +52,7 @@ interface GameSceneData {
 
 /**
  * The level scene: builds the world, owns the player, and resolves every
- * interaction (collect, stomp, hurt, bounce, finish).
+ * interaction (collect, attack, hurt, spring, finish).
  *
  * Deliberately flat — you can read it top to bottom. Systems live in
  * `src/systems` so this file stays about *rules*, not plumbing.
@@ -273,14 +273,6 @@ export class GameScene extends Phaser.Scene {
     if (!enemy.alive) return;
 
     const player = this.player;
-    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
-
-    if (stomping) {
-      player.bounce();
-      this.strikeEnemy(enemy);
-      return;
-    }
-
     if (run.invincible) return; // judge mode: enemies pass through harmlessly
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
@@ -288,11 +280,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * The one place an enemy takes a hit from the hero (stomp or combo step).
-   * Damage = `power` (the combo step's damage; 1 for a stomp) × the run's
-   * damage ability.
+   * The one place an enemy takes a hit from the hero's attacks.
+   * Damage = `power` (the combo step's damage) × the run's damage ability.
    */
-  strikeEnemy(enemy: Enemy, power = 1): void {
+  strikeEnemy(enemy: Enemy, power: number): void {
     if (!enemy.alive) return;
     const killed = enemy.hit(run.damage * power, this.player.x);
     this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffffff, killed ? 10 : 4);
