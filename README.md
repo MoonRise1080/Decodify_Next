@@ -47,7 +47,7 @@ Each attack plays its animation, and its hit lands once, on the frame where the 
 | Return to the village (while paused in a level) | `F` |
 | Quit to Level Select (while paused) | `Q` |
 | Mute / unmute (remembered) | `M` |
-| Start a new run (Title) | `Enter` |
+| Start a new run (Title) | `Enter` or `Space` |
 | Open Level Select (Title) | `L` |
 
 ### Judge and developer shortcuts
