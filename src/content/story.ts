@@ -59,6 +59,6 @@ export const STORY = {
     },
   },
 
-  death: 'The curse takes your gear. Only a tithe of gold reaches the bank.',
+  death: 'The curse drags you home. Only a tithe of gold survives.',
   ending: ['The curse is broken.', 'Haradhon and his three sons walk home together.'],
 } as const;

@@ -79,7 +79,7 @@ The two starter levels were replaced by these five.
 ### Custom mechanics and entities
 
 - **Roguelike run.** Every run starts in the village. Only Portal I is open at first; each cleared world opens the next portal.
-- **Death rule.** At 0 HP the hero dies and wakes in the village. **All portals except I seal again, every ability drops back to level 1, the shops close, gems are lost, and only 10% of your coins are kept.**
+- **Death rule.** At 0 HP the hero dies and wakes in the village. **Gems are lost and only 10% of your coins are kept.** Your ability levels, open shops and open portals stay until you start a new run.
 - **Boss → cage → rescue.** Each son keeps a villager in a cage. When the boss falls, the cage opens; touch the villager to free them and finish the world.
 - **Powers on rescue.** World I grants **Speed**, World II grants **Damage**, and World III grants a big **Max HP** boost (+3 levels).
 - **Shops.** A rescued villager reopens their shop in the village, with a trader at the counter.

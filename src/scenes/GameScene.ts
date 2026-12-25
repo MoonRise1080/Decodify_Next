@@ -403,7 +403,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  /** Roguelike death: play the hero's death, then the run resets and he wakes in the Hub. */
+  /** Death: play the hero's death, then he wakes in the Hub with his powers but few coins. */
   private runDeath(): void {
     if (this.dying || this.finished) return;
     this.dying = true;
@@ -417,7 +417,7 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
         this.scene.start(SCENES.GAME, {
           levelId: 'hub',
-          message: `${STORY.death} Kept ${kept} coins, lost ${lost}. Portals sealed, powers lost.`,
+          message: `${STORY.death} Kept ${kept} coins, lost ${lost}. Your powers, shops and portals remain.`,
         });
       });
     });

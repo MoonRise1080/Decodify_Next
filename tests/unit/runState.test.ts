@@ -45,7 +45,7 @@ describe('RunState', () => {
     expect(run.abilities.health).toBe(1);
   });
 
-  it('death resets the run and keeps only 10% of coins', () => {
+  it('death costs gems and 90% of coins but keeps powers, portals and shops', () => {
     const run = new RunState();
     run.coins = 95;
     run.gems = 3;
@@ -55,10 +55,16 @@ describe('RunState', () => {
     expect(result).toEqual({ kept: 9, lost: 86 });
     expect(run.coins).toBe(9);
     expect(run.gems).toBe(0);
+    expect(run.abilities).toEqual({ speed: 2, damage: 2, health: 1 });
+    expect(run.isPortalOpen('thicket')).toBe(true);
+    expect(run.isShopOpen('speed')).toBe(true);
+    expect(run.isShopOpen('damage')).toBe(true);
+    expect(run.hp).toBe(run.maxHp);
+
+    // Only a fresh game wipes them.
+    run.reset();
     expect(run.abilities).toEqual({ speed: 1, damage: 1, health: 1 });
     expect(run.isPortalOpen('grove')).toBe(false);
-    expect(run.isShopOpen('speed')).toBe(false);
-    expect(run.hp).toBe(run.maxHp);
   });
 
   it('judge mode opens every portal and shop and blocks damage; U again toggles invincibility', () => {

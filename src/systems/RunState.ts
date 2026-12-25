@@ -14,8 +14,8 @@ export type Abilities = Record<AbilityId, number>;
 /**
  * One roguelike run. Phaser-free so it is unit-tested.
  *
- * Death wipes the run: portals close again (only I stays open), abilities
- * drop to level 1, shops close, gems are lost, and only 10% of coins remain.
+ * Death costs money only: gems are lost and 10% of coins remain. Abilities,
+ * cleared levels, open portals and shops stay until a fresh game (`reset`).
  */
 export class RunState {
   coins = 0;
@@ -108,15 +108,13 @@ export class RunState {
     this.hp = Math.min(this.maxHp, this.hp + amount);
   }
 
-  /** Roguelike death: everything resets except 10% of the coins. */
+  /** Death: lose the gems and 90% of the coins; powers and progress stay. */
   die(): { kept: number; lost: number } {
     const kept = Math.floor(this.coins * BANK_SHARE);
     const lost = this.coins - kept;
     this.deaths += 1;
     this.coins = kept;
     this.gems = 0;
-    this.abilities = { speed: 1, damage: 1, health: 1 };
-    this.cleared.clear();
     this.hp = this.maxHp;
     return { kept, lost };
   }
