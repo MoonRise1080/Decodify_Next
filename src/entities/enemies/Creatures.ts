@@ -6,7 +6,7 @@ import type { GameScene } from '@/scenes/GameScene';
  * The level roster, built on the Monsters Creatures Fantasy art:
  *   Slime  (Ghat)     slow, tanky, hops over gaps
  *   Rat    (Grove)    patrols, then charges when it sees you
- *   Bat    (Thicket)  flies, swoops at you, returns to its roost
+ *   Bat    (Thicket)  flies, swoops at you, hangs still for a moment, returns to its roost
  *   Mimic  (Keep)     a closed chest until you get close, then chases
  */
 abstract class Creature extends Enemy {
@@ -86,10 +86,23 @@ export class Rat extends Creature {
   }
 }
 
+/** A fast swoop, a pause that gives the hero time to hit back, then a slow flight home. */
+const BAT = {
+  sight: 280,
+  swoopSpeed: 210,
+  swoopMs: 1100,
+  hangMs: 1500,
+  /** Slower than the hero, or the flight home would be a second attack. */
+  homeSpeed: 140,
+  /** After the pause it cannot swoop again for this long, ms. */
+  restMs: 1500,
+};
+
 export class Bat extends Creature {
   private homeX: number;
   private homeY: number;
   private swoopUntil = 0;
+  private hangUntil = 0;
   private restUntil = 0;
 
   constructor(scene: GameScene, x: number, y: number) {
@@ -104,21 +117,25 @@ export class Bat extends Creature {
 
   protected tick(time: number): void {
     const { dx, dy, dist } = this.sense();
-    if (time > this.restUntil && time > this.swoopUntil && dist < 280) {
-      this.swoopUntil = time + 1100;
-      this.restUntil = time + 2600;
-      this.scene.physics.velocityFromRotation(Math.atan2(dy, dx), 210, this.body.velocity);
-    } else if (time > this.swoopUntil) {
+    const { velocity } = this.body;
+    if (time > this.restUntil && dist < BAT.sight) {
+      this.swoopUntil = time + BAT.swoopMs;
+      this.hangUntil = this.swoopUntil + BAT.hangMs;
+      this.restUntil = this.hangUntil + BAT.restMs;
+      this.scene.physics.velocityFromRotation(Math.atan2(dy, dx), BAT.swoopSpeed, velocity);
+    } else if (time > this.hangUntil) {
       // Drift home with a lazy figure-of-eight.
       const tx = this.homeX + Math.sin(time / 700) * 40;
       const ty = this.homeY + Math.sin(time / 350) * 12;
-      this.setVelocity((tx - this.x) * 2.5, (ty - this.y) * 2.5);
+      velocity.set((tx - this.x) * 2.5, (ty - this.y) * 2.5).limit(BAT.homeSpeed);
+    } else if (time > this.swoopUntil) {
+      velocity.set(0, 0);
     }
-    this.setFlipX(this.body.velocity.x < 0);
+    if (velocity.x !== 0) this.setFlipX(velocity.x < 0);
   }
 
   protected override onHurt(fromX: number): void {
-    // Cancel the swoop; the stun holds the bat in the air where it was hit.
+    // Cancel the swoop: the bat stays in the air where it was hit, also after the stun.
     this.swoopUntil = 0;
     super.onHurt(fromX);
   }

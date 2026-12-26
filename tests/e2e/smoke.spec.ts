@@ -5,8 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
  *
  * They prove the built game boots into the Hub, survives input, that beating a
  * boss and rescuing the villager returns to the Hub with the next portal open,
- * that the U judge shortcut unlocks every level, and that every boss waits, warns, hits
- * and can be beaten — all without a runtime error.
+ * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
+ * and can be beaten, and that a bat pauses after its swoop — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -139,7 +139,7 @@ async function enterLevel(page: Page, level: string): Promise<void> {
   await expect.poll(() => levelId(page)).toBe(level);
 }
 
-test.describe('bosses', () => {
+test.describe('bosses and bats', () => {
   test.describe.configure({ mode: 'parallel' });
 
   for (const [level, boss] of [
@@ -214,4 +214,36 @@ test.describe('bosses', () => {
       expect(errors, errors.join('\n')).toEqual([]);
     });
   }
+
+  test('a bat hangs still after its swoop', async ({ page }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'grove');
+    await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const enemies = [...scene.groups.enemies.getChildren()];
+      const bat = enemies.filter((enemy: any) => enemy.texture.key === 'enemy-bat').pop();
+      for (const enemy of enemies) if (enemy !== bat) enemy.destroy();
+      const { body } = scene.player;
+      body.reset(bat.x - 120, 480 - (body.bottom - scene.player.y) - 1);
+      (window as { bat?: any }).bat = bat;
+    });
+    const phase = (name: string) =>
+      page.waitForFunction((name) => {
+        const { bat } = window as { bat?: any };
+        const now = bat.scene.time.now;
+        const { x, y } = bat.body.velocity;
+        const still = now > bat.swoopUntil + 50 && now < bat.hangUntil - 700;
+        if (name === 'swoops') return now < bat.swoopUntil && Math.hypot(x, y) > 150;
+        return still && { x: bat.x, y: bat.y };
+      }, name);
+    await phase('swoops');
+    const before = await (await phase('hangs still')).jsonValue();
+    await page.waitForTimeout(500);
+    const after = await page.evaluate(() => {
+      const { bat } = window as { bat?: any };
+      return { x: bat.x, y: bat.y };
+    });
+    expect(after).toEqual(before);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
 });

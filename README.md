@@ -95,7 +95,7 @@ The two starter levels were replaced by these five.
 - **Enemies with health.** Every enemy has HP, flashes and is knocked back when hit, and drops coins.
   - **Slime:** hops over gaps.
   - **Rat:** charges when it sees you.
-  - **Bat:** swoops, then returns to its roost.
+  - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost.
   - **Mimic:** sleeps as a chest until you come close.
 - **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he says his line, and his HP bar appears.
   - **Warning:** before every attack he holds his wind-up under a red mark, and a red glow on the ground shows exactly where the attack will land. An attack that sends ghosts along the ground has a violet ghost mark instead, and violet arrows show where they will run.
