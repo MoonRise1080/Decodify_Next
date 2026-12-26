@@ -10,8 +10,8 @@ import { bossLine } from '@/systems/BossLines';
  * his shadow waits in the cleared level and gives a gem,
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
  * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
- * his sons and strikes from the dark first, and that a bat pauses after its swoop, or
- * is gone in the Thicket — all without a runtime error.
+ * his sons and strikes from the dark first, that a bat pauses after its swoop, or
+ * is gone in the Thicket, and that nobody gets through spikes heart by heart — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -211,7 +211,7 @@ async function goTo(page: Page, level: string): Promise<void> {
   }, level);
 }
 
-test.describe('bosses and bats', () => {
+test.describe('bosses, bats and spikes', () => {
   test.describe.configure({ mode: 'parallel' });
 
   for (const [level, boss] of [
@@ -531,6 +531,30 @@ test.describe('bosses and bats', () => {
     const { from, to, hurt } = await page.evaluate(() => (window as { swoop?: any }).swoop);
     expect(to - from, 'flies on past the hero').toBeGreaterThan(230);
     expect(hurt).toBeGreaterThan(0);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('nobody gets through spikes heart by heart', async ({ page }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'grove');
+    await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      for (const enemy of [...scene.groups.enemies.getChildren()]) enemy.destroy();
+      const { map } = scene.levelDef;
+      const row = map.findIndex((line: string) => line.includes('^'));
+      const edge = map[row].indexOf('^') * 32;
+      const { body } = scene.player;
+      body.reset(edge - 90, (row + 1) * 32 - (body.bottom - scene.player.y) - 1);
+      const spikes = { edge, backTo: [] as number[] };
+      scene.damagePlayer = () => spikes.backTo.push(scene.safe.x);
+      Object.assign(window, { spikes });
+    });
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(() => (window as { spikes?: any }).spikes.backTo.length >= 4);
+    await page.keyboard.up('ArrowRight');
+    const { edge, backTo } = await page.evaluate(() => (window as { spikes?: any }).spikes);
+    // He blinks after a hit and runs on into the spikes. He is still put back to where they begin.
+    for (const x of backTo) expect(x).toBeLessThan(edge);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 });

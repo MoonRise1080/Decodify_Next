@@ -62,6 +62,23 @@ describe('findArena', () => {
     expect(enemies.filter(({ x }) => at(x) > arena.left && at(x) < arena.right)).toEqual([]);
   });
 
+  // A rat charges. With a second enemy beside it that is too much at once.
+  it.each([ghat, grove].map((def) => [def.id, def as unknown as LevelDef] as const))(
+    'leaves every rat of the %s alone on its ground',
+    (_id, def) => {
+      const enemies = def.objects!.filter((o) => o.type.startsWith('enemy.'));
+      const rats = enemies.filter((o) => o.type === 'enemy.rat');
+      expect(rats.length).toBeGreaterThan(0);
+      for (const rat of rats) {
+        const { left, right } = findArena(solidIn(def.map, def.legend), at(rat.x), at(rat.y), 20);
+        const beside = enemies.filter(
+          ({ x, y }) => at(x) > left && at(x) < right && Math.abs(y - rat.y) < 6,
+        );
+        expect(beside).toEqual([rat]);
+      }
+    },
+  );
+
   it.each(LEVELS.map((def) => [def.id, def] as const))('gives the %s boss room', (_id, def) => {
     const boss = def.objects!.find((o) => o.type.startsWith('boss.'))!;
     const solid = solidIn(def.map, def.legend);

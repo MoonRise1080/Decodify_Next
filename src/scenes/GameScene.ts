@@ -340,6 +340,8 @@ export class GameScene extends Phaser.Scene {
   private trackSafeGround(time: number): void {
     const body = this.player.body;
     if (time < this.nextSafeAt || !body.blocked.down) return;
+    // While he blinks he may be standing in spikes. From there he would run on, spike by spike.
+    if (this.player.isInvulnerable(time)) return;
     this.nextSafeAt = time + 250;
     const level = this.level;
     const foot = body.bottom + 4;
