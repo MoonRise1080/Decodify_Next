@@ -50,11 +50,6 @@
       "y": 9
     },
     {
-      "type": "enemy.rat",
-      "x": 70,
-      "y": 9
-    },
-    {
       "type": "enemy.bat",
       "x": 74,
       "y": 7

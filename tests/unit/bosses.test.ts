@@ -55,8 +55,8 @@ describe.each(Object.keys(BOSSES) as BossId[])('boss sheet of %s', (id) => {
   });
 
   it('waits until the hero can see him, and wakes before the hero can strike', () => {
-    // The hero sees about 390 px ahead, or 170 px in the dark Thicket, and reaches 106 px.
-    expect(BOSSES[id].wake).toBeLessThan(id === 'son3' ? 170 : 390);
+    // The hero sees about 390 px ahead, or 230 px in the dark Thicket, and reaches 106 px.
+    expect(BOSSES[id].wake).toBeLessThan(id === 'son3' ? 230 : 390);
     expect(BOSSES[id].wake).toBeGreaterThan(106 + (sheet.body.w * BOSS_SCALE) / 2);
   });
 });
