@@ -90,7 +90,7 @@ export interface GameEvents {
   /** HP, coins, gems or abilities changed (RunState). */
   'run:changed': Record<string, never>;
   'boss:hp': { name: string; hp: number; max: number };
-  'boss:defeated': { id: string };
+  'boss:defeated': { id: string; shadow: boolean };
   'tuning:changed': { key: string; value: number };
 }
 

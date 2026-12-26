@@ -99,6 +99,8 @@ export class BossBrain {
     private readonly attacks: Partial<Record<AttackId, BossAttack>>,
     /** How he moves between attacks. */
     private readonly gait: 'stalk' | 'float' = 'stalk',
+    /** Everything but the openings goes this much faster. Steps and `time` count in his own ms. */
+    private readonly pace = 1,
   ) {
     this.queue = [{ do: gait, ms: 900 }]; // he starts by coming closer
   }
@@ -108,7 +110,7 @@ export class BossBrain {
     return this.current;
   }
 
-  /** How long the current step has lasted, ms. */
+  /** How long the current step has lasted, in his own ms (see `pace`). */
   get time(): number {
     return this.elapsed;
   }
@@ -136,7 +138,7 @@ export class BossBrain {
       if (this.current && OPENINGS.has(this.current.do)) this.elapsed += delta;
       return [];
     }
-    this.elapsed += delta;
+    this.elapsed += this.current && OPENINGS.has(this.current.do) ? delta : delta * this.pace;
     const started: BossStep[] = [];
     // Several steps can start at once (a summon takes no time). Bounded, so a
     // plan made only of instant steps cannot freeze the game.

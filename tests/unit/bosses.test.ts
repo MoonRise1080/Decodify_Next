@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BOSS_SCALE, BOSSES, type BossId } from '@/content/bosses';
+import { BOSS_LOOKS, BOSS_SCALE, BOSSES, scaledHp, type BossId } from '@/content/bosses';
 
 /** Width and height of a PNG, from its header. */
 function pngSize(file: string): { width: number; height: number } {
@@ -14,11 +14,15 @@ describe.each(Object.keys(BOSSES) as BossId[])('boss sheet of %s', (id) => {
   const { sheet, anims, attacks } = BOSSES[id];
   const rows = [...Object.values(anims), ...Object.values(attacks)];
 
-  it('has the size its numbers describe', () => {
-    expect(pngSize(sheet.file)).toEqual({
-      width: sheet.frame.width * sheet.columns,
-      height: sheet.frame.height * rows.length,
-    });
+  it('has the size its numbers describe, and so has his shadow', () => {
+    const looks = BOSS_LOOKS.filter((look) => look.id === id);
+    expect(looks.map(({ shadow }) => shadow)).toEqual(id === 'haradhon' ? [false] : [false, true]);
+    for (const { file } of looks) {
+      expect(pngSize(file), file).toEqual({
+        width: sheet.frame.width * sheet.columns,
+        height: sheet.frame.height * rows.length,
+      });
+    }
   });
 
   it('uses every row once, within its columns', () => {
@@ -58,5 +62,20 @@ describe.each(Object.keys(BOSSES) as BossId[])('boss sheet of %s', (id) => {
     // The hero sees about 390 px ahead, or 230 px in the dark Thicket, and reaches 106 px.
     expect(BOSSES[id].wake).toBeLessThan(id === 'son3' ? 230 : 390);
     expect(BOSSES[id].wake).toBeGreaterThan(106 + (sheet.body.w * BOSS_SCALE) / 2);
+  });
+});
+
+describe('health that follows the hero’s damage', () => {
+  it('grows half as fast as the damage', () => {
+    expect(scaledHp(32, 1)).toBe(32);
+    expect(scaledHp(32, 2)).toBe(48);
+    expect(scaledHp(32, 4.5)).toBe(88);
+  });
+
+  it('makes every upgrade shorten the fight', () => {
+    for (let damage = 1; damage < 4.5; damage += 0.5) {
+      const now = scaledHp(32, damage) / damage;
+      expect(scaledHp(32, damage + 0.5) / (damage + 0.5)).toBeLessThan(now);
+    }
   });
 });

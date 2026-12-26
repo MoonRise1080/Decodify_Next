@@ -23,9 +23,9 @@ interface Started {
   step: BossStep;
 }
 
-function brainOf(id: BossId): BossBrain {
+function brainOf(id: BossId, pace = 1): BossBrain {
   const { plan, attacks, hover } = BOSSES[id];
-  return new BossBrain(plan, attacks, hover ? 'float' : 'stalk');
+  return new BossBrain(plan, attacks, hover ? 'float' : 'stalk', pace);
 }
 
 /** Play `ms` of a fight. `see` gets the step being played and how long it has lasted. */
@@ -208,6 +208,20 @@ describe('BossBrain', () => {
       );
       expect(attacks.length).toBeGreaterThanOrEqual(6);
     });
+  });
+
+  it('attacks faster at a higher pace, but leaves the same openings', () => {
+    const lengths = (pace: number) => {
+      const started = play(brainOf('son1', pace), 20_000, flying(NEAR));
+      const length = (what: BossStep['do']) => {
+        const i = started.findIndex(({ step }) => step.do === what);
+        return started[i + 1]!.at - started[i]!.at;
+      };
+      return { warn: length('warn'), rest: length('rest') };
+    };
+    const [normal, fast] = [lengths(1), lengths(1.25)];
+    expect(fast.warn / normal.warn).toBeCloseTo(1 / 1.25, 1);
+    expect(fast.rest).toBeCloseTo(normal.rest, 0);
   });
 
   it('only follows a hero who is far away', () => {

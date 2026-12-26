@@ -14,21 +14,21 @@ describe.each(LEVELS.map((def) => [def.id, def] as const))('revisiting %s', (_id
   const again = revisitLevel(def);
   const tile = (x: number, y: number) => def.legend[def.map[y]?.[x] ?? '.'];
 
-  it('has no boss, captive or gem, and leaves the original level untouched', () => {
-    for (const type of ['boss.', 'captive', 'gem']) expect(ofType(again, type)).toEqual([]);
+  it('has no captive or gem, and leaves the original level untouched', () => {
+    for (const type of ['captive', 'gem']) expect(ofType(again, type)).toEqual([]);
     expect(ofType(def, 'boss.')).toHaveLength(1);
     expect(ofType(again, 'coin')).toEqual(ofType(def, 'coin'));
   });
 
-  it('adds enemies of the level’s own kinds, in open space', () => {
-    const before = ofType(def, 'enemy.');
-    const added = ofType(again, 'enemy.').slice(before.length);
-    expect(added.length).toBeGreaterThanOrEqual(4);
-    for (const enemy of added) {
-      expect(before.map((o) => o.type)).toContain(enemy.type);
-      expect(tile(enemy.x, enemy.y)).toBeUndefined();
-      if (enemy.type !== 'enemy.bat') expect(tile(enemy.x, enemy.y + 1)).toBe('solid');
-    }
+  it('has the shadow of its boss in his place, except of Haradhon', () => {
+    const [boss] = ofType(def, 'boss.');
+    expect(boss).not.toHaveProperty('shadow');
+    const expected = boss!.type === 'boss.haradhon' ? [] : [{ ...boss, shadow: true }];
+    expect(ofType(again, 'boss.')).toEqual(expected);
+  });
+
+  it('keeps the level’s own enemies and adds no others', () => {
+    expect(ofType(again, 'enemy.')).toEqual(ofType(def, 'enemy.'));
   });
 
   it('has one return portal standing on solid ground', () => {

@@ -1,4 +1,4 @@
-import { BOSSES } from '@/content/bosses';
+import { BOSS_LOOKS, BOSSES } from '@/content/bosses';
 
 /**
  * Asset manifest: texture key -> art file in `src/assets/`.
@@ -40,7 +40,7 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   // the file exists. Composed from the GandalfHardcore pack (see config/hub.ts).
   { key: 'bg-hub-shops-open', file: 'backgrounds/hub-shops-open.png' },
   // Boss sheets: one row per animation, described in src/content/bosses.ts.
-  ...Object.values(BOSSES).map(({ sheet: { key, file, frame } }) => ({ key, file, frame })),
+  ...BOSS_LOOKS.map(({ id, key, file }) => ({ key, file, frame: BOSSES[id].sheet.frame })),
 ];
 
 const FOUND = import.meta.glob('../assets/**/*.{png,webp}', {

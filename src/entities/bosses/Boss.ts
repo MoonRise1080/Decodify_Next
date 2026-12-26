@@ -1,7 +1,18 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
-import { BOSS_SCALE, BOSSES, type AttackId, type BossDef, type BossId } from '@/content/bosses';
+import {
+  BOSS_SCALE,
+  bossLook,
+  BOSSES,
+  scaledHp,
+  SHADOW,
+  type AttackId,
+  type BossAnim,
+  type BossDef,
+  type BossId,
+  type BossLook,
+} from '@/content/bosses';
 import { playSfx } from '@/core/audio';
 import { bossAnimKey } from '@/core/creatures';
 import { bus } from '@/core/EventBus';
@@ -52,6 +63,10 @@ function slide(speed: number, ms: number): number {
  * they will land (HitZone). He never leaves the flat ground he starts on
  * (systems/Arena).
  *
+ * His shadow is the same boss with more health and a faster `pace`. Everything here
+ * is planned in his own time (the brain's ms) and only sped up where it meets physics:
+ * speeds times `pace`, accelerations times its square. So he covers the same distances.
+ *
  * Reports HP over the bus (`boss:hp`) and `boss:defeated` on death; the
  * GameScene frees the captive and opens the exit.
  */
@@ -59,9 +74,12 @@ export class Boss extends Enemy {
   readonly id: BossId;
   readonly def: BossDef;
   readonly maxHp: number;
+  readonly displayName: string;
   /** Last hit area, in world px (for debugging and tests). */
   lastHitbox?: Phaser.Geom.Rectangle;
 
+  private readonly look: BossLook;
+  private readonly pace: number;
   private readonly brain: BossBrain;
   private readonly arena: Arena;
   private readonly aura: Phaser.GameObjects.Ellipse;
@@ -82,13 +100,23 @@ export class Boss extends Enemy {
   private bats: Bat[] = [];
   private waves: Shockwave[] = [];
 
-  constructor(scene: GameScene, x: number, y: number, id: BossId) {
+  constructor(
+    scene: GameScene,
+    x: number,
+    y: number,
+    id: BossId,
+    readonly shadow = false,
+  ) {
     const def = BOSSES[id];
-    super(scene, x, y, def.sheet.key, 0);
+    const look = bossLook(id, shadow);
+    super(scene, x, y, look.key, 0);
+    this.look = look;
+    this.pace = shadow ? SHADOW.pace : 1;
+    this.displayName = shadow ? STORY.shadow.name(def.name) : def.name;
     this.id = id;
     this.def = def;
-    this.hp = def.hp;
-    this.maxHp = def.hp;
+    this.maxHp = shadow ? scaledHp(def.hp * SHADOW.health, run.damage) : def.hp;
+    this.hp = this.maxHp;
     this.contactDamage = 1;
     this.points = 1000;
     this.drop = 0;
@@ -99,13 +127,14 @@ export class Boss extends Enemy {
     this.body.setOffset((frame.width - body.w) / 2, feet - body.h);
     // Bats bump into him without pushing him around.
     this.body.pushable = false;
+    this.anims.timeScale = this.pace;
 
     const height = tall * BOSS_SCALE;
     this.arena = findArena((px, py) => scene.level.isSolidAt(px, py), x, y, height);
     this.x = this.post(x);
     this.y = this.arena.floor - (feet - frame.height / 2) * BOSS_SCALE;
     this.setFlipX(true);
-    this.play(bossAnimKey(id, 'idle'));
+    this.play(this.anim('idle'));
 
     // Possession aura.
     this.aura = scene.add
@@ -121,12 +150,18 @@ export class Boss extends Enemy {
       this.zone.destroy();
     });
 
-    this.brain = new BossBrain(def.plan, def.attacks, def.hover ? 'float' : 'stalk');
+    this.brain = new BossBrain(def.plan, def.attacks, def.hover ? 'float' : 'stalk', this.pace);
     scene.groups.enemies.add(this);
+    // Faster leaps of the same height. After joining the group, which resets it.
+    this.body.setGravityY(TUNING.gravity * (this.pace ** 2 - 1));
   }
 
   private get game(): GameScene {
     return this.scene as GameScene;
+  }
+
+  private anim(name: BossAnim, warn = false): string {
+    return bossAnimKey(this.look, name, warn);
   }
 
   private get wounded(): boolean {
@@ -180,8 +215,9 @@ export class Boss extends Enemy {
   private wake(): void {
     this.awake = true;
     const lines = STORY.bosses[this.id].intro;
-    bus.emit('toast', { text: `${this.def.name}: “${lines.join(' ')}”` });
-    bus.emit('boss:hp', { name: this.def.name, hp: this.hp, max: this.maxHp });
+    const text = this.shadow ? STORY.shadow.wakes : `${this.displayName}: “${lines.join(' ')}”`;
+    bus.emit('toast', { text });
+    bus.emit('boss:hp', { name: this.displayName, hp: this.hp, max: this.maxHp });
     this.scene.cameras.main.shake(260, 0.006);
   }
 
@@ -221,12 +257,12 @@ export class Boss extends Enemy {
       case 'warn':
         this.warned = step.ms;
         this.face(this.heroDx);
-        this.play(bossAnimKey(this.id, step.pose, step.pose in this.def.attacks));
+        this.play(this.anim(step.pose, step.pose in this.def.attacks));
         break;
       case 'back':
         this.face(this.heroDx);
-        this.setVelocity(-this.dir * BACK.across, -BACK.up);
-        this.play(bossAnimKey(this.id, step.pose, step.pose in this.def.attacks));
+        this.setVelocity(-this.dir * BACK.across * this.pace, -BACK.up * this.pace);
+        this.play(this.anim(step.pose, step.pose in this.def.attacks));
         break;
       case 'leap':
         this.leap();
@@ -240,8 +276,8 @@ export class Boss extends Enemy {
         break;
       case 'swing': {
         const { lunge = 0 } = this.def.attacks[step.attack]!;
-        this.setVelocityX(this.dir * lunge); // a leap ends dead on its mark
-        this.play(bossAnimKey(this.id, step.attack));
+        this.setVelocityX(this.dir * lunge * this.pace); // a leap ends dead on its mark
+        this.play(this.anim(step.attack));
         playSfx(this.scene, 'sfx-attack', 0.5);
         break;
       }
@@ -273,11 +309,11 @@ export class Boss extends Enemy {
         else this.setVelocity(0, 0);
         break;
       case 'leap':
-        this.setVelocityX(((this.target - this.takeOff) / this.flightMs) * 1000);
-        if (this.body.velocity.y > 0) this.play(bossAnimKey(this.id, step.attack, true), true);
+        this.setVelocityX(((this.target - this.takeOff) / this.flightMs) * 1000 * this.pace);
+        if (this.body.velocity.y > 0) this.play(this.anim(step.attack, true), true);
         break;
       case 'charge':
-        this.setVelocityX(this.dir * CHARGE_SPEED);
+        this.setVelocityX(this.dir * CHARGE_SPEED * this.pace);
         break;
       case 'back':
       case 'dive':
@@ -296,7 +332,7 @@ export class Boss extends Enemy {
     if (step.do !== 'warn') return;
     // Straight to the raised weapon: he does not wind up twice.
     const windup = this.def.attacks[step.pose as AttackId]?.windup;
-    const key = bossAnimKey(this.id, step.pose, windup !== undefined);
+    const key = this.anim(step.pose, windup !== undefined);
     this.play({ key, startFrame: windup ? windup - 1 : 0 });
   }
 
@@ -310,11 +346,15 @@ export class Boss extends Enemy {
   }
 
   private playRow(anim: 'idle' | 'run' | 'jump' | 'fall' | 'hurt'): void {
-    this.play(bossAnimKey(this.id, anim), true);
+    this.play(this.anim(anim), true);
+  }
+
+  private get friction(): number {
+    return FRICTION * this.pace ** 2;
   }
 
   private slow(ms: number): void {
-    this.setVelocityX(approach(this.body.velocity.x, 0, (FRICTION * ms) / 1000));
+    this.setVelocityX(approach(this.body.velocity.x, 0, (this.friction * ms) / 1000));
     if (!this.body.allowGravity) this.setVelocityY(0); // a flyer hangs in the air
   }
 
@@ -331,7 +371,7 @@ export class Boss extends Enemy {
       this.stand(ms);
       return;
     }
-    this.setVelocityX(this.dir * this.def.walk);
+    this.setVelocityX(this.dir * this.def.walk * this.pace);
     this.playRow('run');
   }
 
@@ -362,7 +402,7 @@ export class Boss extends Enemy {
     this.takeOff = this.body.center.x;
     this.target = this.leapEnd();
     this.flightMs = this.leapMs;
-    this.setVelocityY(-LEAP.up);
+    this.setVelocityY(-LEAP.up * this.pace);
     this.playRow('jump');
   }
 
@@ -383,7 +423,7 @@ export class Boss extends Enemy {
     this.flightMs = this.diveMs(this.target);
     const { center, bottom } = this.body;
     const down = this.arena.floor - bottom;
-    this.body.velocity.set(this.target - center.x, down).setLength(DIVE_SPEED);
+    this.body.velocity.set(this.target - center.x, down).setLength(DIVE_SPEED * this.pace);
     this.playRow('run');
   }
 
@@ -431,7 +471,8 @@ export class Boss extends Enemy {
     const { center, velocity, halfWidth, height, width } = this.body;
     const { floor } = this.arena;
     const wait = warning ? step.ms - time : 0; // until the attack starts
-    const x = center.x + slide(velocity.x, wait); // where it starts
+    const speed = velocity.x / this.pace;
+    const x = center.x + slide(speed, wait); // where it starts
     /** From 0, when the warning began, to 1, when the attack has come down. */
     const progress = (flight = 0) =>
       Math.min(1, (warning ? time : this.warned + time) / (this.warned + flight));
@@ -440,7 +481,7 @@ export class Boss extends Enemy {
       case 'swing': {
         const { lunge = 0 } = this.def.attacks[attack.attack]!;
         const ms = swingMs(this.def.attacks[attack.attack]);
-        const stride = warning ? slide(this.dir * lunge, ms) : slide(velocity.x, ms - time);
+        const stride = warning ? slide(this.dir * lunge, ms) : slide(speed, ms - time);
         this.zone.area(this.hitArea(attack.attack, x + stride), progress());
         this.showWaves(x + stride, attack.wave);
         break;
@@ -526,7 +567,7 @@ export class Boss extends Enemy {
     const wasWounded = this.wounded;
     const killed = super.hit(damage, fromX);
     if (!killed && !wasWounded && this.wounded) this.scene.cameras.main.shake(320, 0.008);
-    bus.emit('boss:hp', { name: this.def.name, hp: Math.max(0, this.hp), max: this.maxHp });
+    bus.emit('boss:hp', { name: this.displayName, hp: Math.max(0, this.hp), max: this.maxHp });
     return killed;
   }
 
@@ -535,7 +576,7 @@ export class Boss extends Enemy {
     if (!this.brain.stun(STUN.ms)) return;
     const gap = Math.abs(this.heroDx) - this.body.halfWidth;
     const push = this.quickHit ? clamp(STUN.reach - gap, 0, STUN.push) : STUN.push;
-    const speed = Math.sqrt(2 * FRICTION * push); // he brakes to a stop after `push` px
+    const speed = Math.sqrt(2 * this.friction * push); // he brakes to a stop after `push` px
     this.setVelocityX(this.x < fromX ? -speed : speed);
     this.playRow('hurt');
   }
@@ -552,7 +593,8 @@ export class Boss extends Enemy {
     this.body.setAllowGravity(true);
     this.setVelocity(0, 0);
     this.clearTint();
-    this.play(bossAnimKey(this.id, 'death'));
+    this.anims.timeScale = 1;
+    this.play(this.anim('death'));
     const { frames, fps } = this.def.anims.death;
     this.scene.tweens.add({
       targets: this,
@@ -562,6 +604,6 @@ export class Boss extends Enemy {
       onComplete: () => this.destroy(),
     });
     this.scene.cameras.main.shake(400, 0.01);
-    bus.emit('boss:defeated', { id: this.id });
+    bus.emit('boss:defeated', { id: this.id, shadow: this.shadow });
   }
 }

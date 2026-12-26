@@ -19,7 +19,7 @@ registerEntity('enemy.mimic', (scene, spec) => new Mimic(scene, spec.x, spec.y))
 registerEntity('gem', (scene, spec) => new Gem(scene, spec.x, spec.y));
 
 for (const id of Object.keys(BOSSES) as BossId[]) {
-  registerEntity(`boss.${id}`, (scene, spec) => new Boss(scene, spec.x, spec.y, id));
+  registerEntity(`boss.${id}`, (scene, spec) => new Boss(scene, spec.x, spec.y, id, !!spec.shadow));
 }
 
 // Way back to the village from a cleared level (placed by systems/Revisit).

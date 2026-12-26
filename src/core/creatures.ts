@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BOSSES, type BossAnim, type BossId } from '@/content/bosses';
+import { BOSS_LOOKS, BOSSES, type BossAnim, type BossLook } from '@/content/bosses';
 
 /**
  * Sprite specs for every creature/NPC strip (enemies, bosses, captives,
@@ -39,8 +39,8 @@ export function animKey(id: CreatureId): string {
 }
 
 /** `warn` is the wind-up of an attack; without it, an attack's key is its swing. */
-export function bossAnimKey(id: BossId, anim: BossAnim, warn = false): string {
-  return `${BOSSES[id].sheet.key}-${anim}${warn ? '-warn' : ''}`;
+export function bossAnimKey(look: BossLook, anim: BossAnim, warn = false): string {
+  return `${look.key}-${anim}${warn ? '-warn' : ''}`;
 }
 
 /** Placeholders for missing strips + small generated textures (gem, water, thorns, warning). */
@@ -59,14 +59,15 @@ export function createCreaturePlaceholders(scene: Phaser.Scene): void {
     for (let i = 0; i < art.frames; i++) tex.add(i, 0, i * art.frame, 0, art.frame, art.frame);
   }
 
-  for (const { sheet, anims, attacks } of Object.values(BOSSES)) {
-    if (scene.textures.exists(sheet.key)) continue;
+  for (const { id, shadow, key } of BOSS_LOOKS) {
+    if (scene.textures.exists(key)) continue;
+    const { sheet, anims, attacks } = BOSSES[id];
     const { frame, columns, feet, body } = sheet;
     const rows = Object.keys(anims).length + Object.keys(attacks).length;
-    const tex = scene.textures.createCanvas(sheet.key, frame.width * columns, frame.height * rows);
+    const tex = scene.textures.createCanvas(key, frame.width * columns, frame.height * rows);
     if (!tex) continue;
     const ctx = tex.getContext();
-    ctx.fillStyle = '#8a2a4a';
+    ctx.fillStyle = shadow ? '#3a2a5a' : '#8a2a4a';
     for (let i = 0; i < columns * rows; i++) {
       const x = (i % columns) * frame.width;
       const y = Math.floor(i / columns) * frame.height;
@@ -166,14 +167,14 @@ export function registerCreatureAnims(scene: Phaser.Scene): void {
  * `hurt` is only the frame he holds while stunned.
  */
 function registerBossAnims(scene: Phaser.Scene): void {
-  for (const id of Object.keys(BOSSES) as BossId[]) {
-    const { sheet, anims, attacks } = BOSSES[id];
+  for (const look of BOSS_LOOKS) {
+    const { sheet, anims, attacks } = BOSSES[look.id];
     const add = (key: string, row: number, from: number, to: number, fps: number, repeat = 0) => {
       if (scene.anims.exists(key)) return;
       const start = row * sheet.columns;
       scene.anims.create({
         key,
-        frames: scene.anims.generateFrameNumbers(sheet.key, {
+        frames: scene.anims.generateFrameNumbers(look.key, {
           start: start + from,
           end: start + to,
         }),
@@ -182,13 +183,13 @@ function registerBossAnims(scene: Phaser.Scene): void {
       });
     };
     for (const [name, anim] of Object.entries(anims)) {
-      const key = bossAnimKey(id, name as BossAnim);
+      const key = bossAnimKey(look, name as BossAnim);
       if (name === 'hurt') add(key, anim.row, anims.hurt.stun, anims.hurt.stun, anim.fps);
       else add(key, anim.row, 0, anim.frames - 1, anim.fps, name === 'death' ? 0 : -1);
     }
     for (const [name, a] of Object.entries(attacks)) {
-      add(bossAnimKey(id, name as BossAnim, true), a.row, 0, a.windup - 1, a.fps);
-      add(bossAnimKey(id, name as BossAnim), a.row, a.windup, a.frames - 1, a.fps);
+      add(bossAnimKey(look, name as BossAnim, true), a.row, 0, a.windup - 1, a.fps);
+      add(bossAnimKey(look, name as BossAnim), a.row, a.windup, a.frames - 1, a.fps);
     }
   }
 }

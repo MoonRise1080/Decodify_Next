@@ -81,12 +81,12 @@ The two starter levels were replaced by these five.
 - **Roguelike run.** Every run starts in the village. Only Portal I is open at first; each cleared world opens the next portal.
 - **Death rule.** At 0 HP the hero dies and wakes in the village. **Gems are lost and only 10% of your coins are kept.** Your ability levels, open shops and open portals stay until you start a new run.
 - **Boss → cage → rescue.** Each son keeps a villager in a cage. When the boss falls, the cage opens; touch the villager to free them and finish the world.
-- **Return visits.** A world you already cleared has no boss, villager or gem. Its arena fills with extra enemies that drop coins, and a portal at the far end takes you back to the village (`F`).
+- **Return visits.** In a world you already cleared, the son's **shadow** waits: black with red eyes, twice his health, 25% faster, and he drops a gem each time. The fight is optional: a portal at the far end takes you back to the village (`F`). A shadow's health also grows with your damage upgrades, at half the rate.
 - **Powers on rescue.** World I grants **Speed**, World II grants **Damage**, and World III grants a big **Max HP** boost (+3 levels).
 - **Shops.** A rescued villager reopens their shop in the village, with a trader at the counter.
   - Coins buy a **normal boost** (+1 level; price = 8 × current level).
   - A gem buys a **double boost** (+2 levels).
-  - Each world hides one gem, and every son drops one.
+  - Each world hides one gem, and every son and every shadow drops one.
 - **Abilities** (up to level 8):
   - Speed: +10% run speed per level.
   - Damage: +0.5 attack damage per level.
@@ -134,7 +134,7 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | :--- | :--- | :--- |
 | Hero: fire knight | *Elementals: Fire Knight* (free version 1.1), itch.io | Free pack licence; repacked into one sheet |
 | Enemies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
-| Bosses: Eldest, Middle and Youngest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2* | CC0 (licence file in each pack) |
+| Bosses: Eldest, Middle and Youngest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2*, and the shadows are recoloured from the same sheets | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
 | Village hub art, and the ground of the levels | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tile is cut from that image | Use in games allowed; redistributing the raw files is not, so only the composed image and that cut ship |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |

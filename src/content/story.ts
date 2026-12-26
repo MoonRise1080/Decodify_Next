@@ -59,8 +59,15 @@ export const STORY = {
     },
   },
 
+  /** The shadow a son leaves in his cleared level. */
+  shadow: {
+    name: (boss: string) => `Shadow of the ${boss.split(',')[0]}`, // without his epithet
+    wakes: 'What the curse left behind opens its eyes.',
+    beaten: 'The shadow fades, and leaves a gem.',
+  },
+
   death: 'The curse drags you home. Only a tithe of gold survives.',
   /** Hint when entering a level that is already cleared. */
-  revisit: 'The curse has left, but its creatures have not. A portal home waits at the far end.',
+  revisit: 'The curse left a shadow behind. Beat it for a gem, or take the portal home at the far end.',
   ending: ['The curse is broken.', 'Haradhon and his three sons walk home together.'],
 } as const;

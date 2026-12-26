@@ -4,7 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
  * End-to-end smoke tests.
  *
  * They prove the built game boots into the Hub, survives input, that beating a
- * boss and rescuing the villager returns to the Hub with the next portal open,
+ * boss and rescuing the villager returns to the Hub with the next portal open, that
+ * his shadow waits in the cleared level and gives a gem,
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
  * and can be beaten, and that a bat pauses after its swoop — all without a runtime error.
  *
@@ -62,7 +63,9 @@ test('boots into the Hub and survives movement and attack input', async ({ page 
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('beating the Ghat boss and rescuing the villager opens the next portal', async ({ page }) => {
+test('beating the Ghat boss opens the next portal and leaves his shadow behind', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
   await page.keyboard.press('Enter');
@@ -106,6 +109,36 @@ test('beating the Ghat boss and rescuing the villager opens the next portal', as
       .map((portal: any) => portal.options.locked),
   );
   expect(portals).toEqual([false, false, true, true]);
+
+  // Back in the cleared level: no captive, but the stronger shadow of the boss.
+  await page.evaluate(() =>
+    (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+      .getScene('Game')
+      .scene.start('Game', { levelId: 'ghat' }),
+  );
+  await expect.poll(() => levelId(page)).toBe('ghat');
+  const shadow = await page.evaluate(() => {
+    const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+    const boss = scene.groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
+    const { key } = boss.texture;
+    const before = { key, health: boss.maxHp / boss.def.hp, captives: scene.captives.length };
+    const { player } = scene;
+    player.body.reset(boss.x - 60, boss.arena.floor - (player.body.bottom - player.y) - 1);
+    (window as { boss?: any }).boss = boss;
+    return before;
+  });
+  expect(shadow).toEqual({ key: 'boss-son1-shadow', health: 2, captives: 0 });
+  await page.waitForFunction(() => (window as { boss?: any }).boss.lastHitbox);
+  const drop = await page.evaluate(() => {
+    const { boss } = window as { boss?: any };
+    const { coins } = boss.scene.groups;
+    const gems = () => coins.getChildren().filter((coin: any) => coin.isGem).length;
+    const before = gems();
+    boss.hit(boss.hp, boss.x);
+    return [before, gems()];
+  });
+  expect(drop).toEqual([0, 1]);
+  await page.waitForFunction(() => !(window as { boss?: any }).boss.active);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 

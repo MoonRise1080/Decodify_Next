@@ -2,18 +2,12 @@ import { kindForChar } from '@/data/legend';
 import { STORY } from '@/content/story';
 import type { LevelDef, SpawnSpec } from '@/types';
 
-/** Extra enemies stand at these tile offsets from where the boss was. */
-const EXTRA_OFFSETS = [-16, -12, -8, -4, 0, 4];
-/** Keep this many tiles around the return portal free of extra enemies. */
-const PORTAL_CLEARANCE = 5;
-/** Flyers start this many tiles above the ground. */
-const FLYER_HEIGHT = 5;
-
 /**
- * A level that was already cleared this run: no boss, no captive and no gem.
- * Extra enemies (of the level's own kinds) hold the boss's arena, and a portal
- * back to the village stands where the captive was. Everything is derived from
- * the level's objects, so it keeps working when a map changes. Phaser-free.
+ * A level that was already cleared this run: no captive and no gem, and the
+ * boss's shadow in his place. A portal back to the village stands where the
+ * captive was, open from the start, so the fight is optional. Everything is
+ * derived from the level's objects, so it keeps working when a map changes.
+ * Phaser-free.
  */
 export function revisitLevel(def: LevelDef): LevelDef {
   const objects = def.objects ?? [];
@@ -36,23 +30,13 @@ export function revisitLevel(def: LevelDef): LevelDef {
     break;
   }
 
-  const kinds = [...new Set(kept.map((o) => o.type).filter((t) => t.startsWith('enemy.')))];
-  const extras: SpawnSpec[] = [];
-  if (boss && kinds.length > 0) {
-    EXTRA_OFFSETS.forEach((offset, i) => {
-      const x = boss.x + offset;
-      const y = floorTile(def, x, boss.y);
-      if (y === undefined) return;
-      if (portal && Math.abs(portal.x - x) < PORTAL_CLEARANCE) return;
-      const type = kinds[i % kinds.length]!;
-      extras.push({ type, x, y: type === 'enemy.bat' ? y - FLYER_HEIGHT : y });
-    });
-  }
+  // Beating Haradhon ends the run, so only the sons leave a shadow.
+  const shadow = boss && boss.type !== 'boss.haradhon' ? { ...boss, shadow: true } : undefined;
 
   return {
     ...def,
     hint: STORY.revisit,
-    objects: [...kept, ...extras, ...(portal ? [portal] : [])],
+    objects: [...kept, ...(shadow ? [shadow] : []), ...(portal ? [portal] : [])],
   };
 }
 

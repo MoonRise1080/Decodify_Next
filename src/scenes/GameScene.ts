@@ -90,7 +90,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    // A level cleared this run comes back without its boss and captive.
+    // A level cleared this run comes back with the boss's shadow and without the captive.
     const def = run.cleared.has(base.id as LevelId) ? revisitLevel(base) : base;
     this.levelDef = def;
     this.finished = false;
@@ -134,7 +134,7 @@ export class GameScene extends Phaser.Scene {
     this.hubShops = def.id === 'hub' ? new HubShops(this) : undefined;
     this.darkness = theme.dark && def.theme === 'thicket' ? new Darkness(this) : undefined;
 
-    const offBoss = bus.on('boss:defeated', ({ id }) => this.onBossDefeated(id));
+    const offBoss = bus.on('boss:defeated', ({ id, shadow }) => this.onBossDefeated(id, shadow));
     this.events.once('shutdown', offBoss);
     if (data.message) {
       const message = data.message;
@@ -328,7 +328,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private onBossDefeated(id: string): void {
+  private onBossDefeated(id: string, shadow: boolean): void {
     this.bossDefeated = true;
     bus.emit('boss:hp', { name: '', hp: 0, max: 0 });
     gameState.addScore(1000);
@@ -345,6 +345,11 @@ export class GameScene extends Phaser.Scene {
       });
       return;
     }
+    this.dropGem();
+    if (shadow) {
+      bus.emit('toast', { text: STORY.shadow.beaten });
+      return;
+    }
     // He falls first, then the cage opens. Otherwise a hero who wins right beside it would
     // rescue the villager at once and leave without the gem.
     this.time.delayedCall(1500, () => {
@@ -352,9 +357,14 @@ export class GameScene extends Phaser.Scene {
       bus.emit('toast', { text: `${freed} The cage is open!` });
       this.captives.forEach((captive) => captive.free());
     });
-    // Bosses drop a gem beside the hero: at the height of the ground he last stood on, as he may
-    // be in mid-air, and on the side without a wall. The steps are smaller than a tile, so a thin
-    // wall is not skipped.
+  }
+
+  /**
+   * A boss leaves a gem beside the hero: at the height of the ground he last stood on, as he may
+   * be in mid-air, and on the side without a wall. The steps are smaller than a tile, so a thin
+   * wall is not skipped.
+   */
+  private dropGem(): void {
     const { x } = this.player;
     const y = Math.max(this.player.y, this.safe.y) - 40;
     const walled = [20, 45, 70].some((dx) => this.level.isSolidAt(x + dx, y));

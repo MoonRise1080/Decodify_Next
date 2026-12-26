@@ -76,6 +76,21 @@ export interface BossDef {
 /** How large the art is drawn. The bosses stand almost twice as tall as the hero (44 px). */
 export const BOSS_SCALE = 1.6;
 
+/** The sons leave a shadow behind, met on return visits. Beating Haradhon ends the run. */
+export type ShadowId = Exclude<BossId, 'haradhon'>;
+const SHADOW_IDS: ShadowId[] = ['son1', 'son2', 'son3'];
+
+/**
+ * How much stronger a shadow is than the boss himself. `pace` speeds up his walk, warnings and
+ * attacks, but not the openings after them. His damage stays the same.
+ */
+export const SHADOW = { health: 2, pace: 1.25 };
+
+/** Health grows half as fast as the hero's damage, so upgrades help but never kill in one combo. */
+export function scaledHp(hp: number, heroDamage: number): number {
+  return Math.round(hp * (1 + (heroDamage - 1) / 2));
+}
+
 const warn = (pose: BossAnim, ms: number, ghosts = false): BossStep => ({
   do: 'warn',
   pose,
@@ -387,3 +402,23 @@ export const BOSSES: Record<BossId, BossDef> = {
     },
   },
 };
+
+/** A drawing of a boss: himself or his shadow. Both sheets have the same layout. */
+export interface BossLook {
+  id: BossId;
+  shadow: boolean;
+  /** Texture key; the file is relative to src/assets/. */
+  key: string;
+  file: string;
+}
+
+export function bossLook(id: BossId, shadow = false): BossLook {
+  const { key, file } = BOSSES[id].sheet;
+  if (!shadow) return { id, shadow, key, file };
+  return { id, shadow, key: `${key}-shadow`, file: file.replace('.png', '-shadow.png') };
+}
+
+export const BOSS_LOOKS: BossLook[] = [
+  ...(Object.keys(BOSSES) as BossId[]).map((id) => bossLook(id)),
+  ...SHADOW_IDS.map((id) => bossLook(id, true)),
+];
