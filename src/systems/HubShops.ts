@@ -9,7 +9,8 @@ import { input } from '@/systems/InputManager';
 import { run } from '@/systems/RunState';
 import type { GameScene } from '@/scenes/GameScene';
 
-const KEEPER: Record<AbilityId, CreatureId> = { speed: 'trader1', damage: 'trader2', health: 'trader3' };
+/** Each looks like the villager you rescue: Kamini is a woman, Dadu a man. */
+const KEEPER: Record<AbilityId, CreatureId> = { speed: 'trader1', damage: 'trader3', health: 'trader2' };
 
 interface Stall {
   shop: AbilityId;

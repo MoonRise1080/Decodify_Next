@@ -56,7 +56,7 @@ export interface PlayerSpec {
  * Pressing the expected next key inside its window queues the next combo behind
  * the current animation; an invalid A/S/D press outside the window cancels
  * further chaining while valid queued attacks still play out. A step's hit lands
- * only when its attack animation finishes. Taking a hit breaks the chain.
+ * once, on its `hitFrame`. Taking a hit breaks the chain.
  */
 export interface ComboStep {
   /** Key that triggers this step (the first step must be 'space'). */
@@ -67,6 +67,8 @@ export interface ComboStep {
   swing: number[];
   recover: number[];
   frameRate: number;
+  /** Index into `swing` of the impact frame: the hit lands when it appears. */
+  hitFrame: number;
   /**
    * Damage of this step, multiplied by the run's damage ability. Linear along
    * the combo: Space 1, A 2, S 3, D 4. Each step damages an enemy at most once.
@@ -104,6 +106,7 @@ export const PLAYER_SPEC: PlayerSpec = {
       swing: range(28, 34),
       recover: range(35, 38),
       frameRate: 25,
+      hitFrame: 4,
       windowStartMs: 200,
       windowEndMs: 500,
       hitbox: { reach: 68, back: 10, height: 70 },
@@ -115,6 +118,7 @@ export const PLAYER_SPEC: PlayerSpec = {
       swing: range(39, 49),
       recover: [50],
       frameRate: 12,
+      hitFrame: 5,
       windowStartMs: 500,
       windowEndMs: 900,
       hitbox: { reach: 73, back: 61, height: 70 },
@@ -126,6 +130,7 @@ export const PLAYER_SPEC: PlayerSpec = {
       swing: range(51, 59),
       recover: [60],
       frameRate: 15,
+      hitFrame: 6,
       windowStartMs: 900,
       windowEndMs: 1500,
       hitbox: { reach: 104, back: 10, height: 80 },
@@ -137,6 +142,7 @@ export const PLAYER_SPEC: PlayerSpec = {
       swing: range(61, 77),
       recover: [78],
       frameRate: 16,
+      hitFrame: 12,
       windowStartMs: 0,
       windowEndMs: 0,
       hitbox: { reach: 106, back: 10, height: 100 },

@@ -10,6 +10,7 @@ import { PLAYER_SPEC } from '@/content/player';
 import { STORY } from '@/content/story';
 import { ASSET_MANIFEST, assetUrl } from '@/config/assets';
 import { CREATURES, createCreaturePlaceholders, registerCreatureAnims } from '@/core/creatures';
+import { input } from '@/systems/InputManager';
 import { run } from '@/systems/RunState';
 import { save } from '@/systems/SaveManager';
 
@@ -180,13 +181,18 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
-    this.input.keyboard?.on('keydown-SPACE', () => this.play());
+    input.clearTransient();
     this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
     this.input.keyboard?.on('keydown-L', () => this.scene.start(SCENES.LEVEL_SELECT));
   }
 
-  /** ENTER: a fresh run in the Hub. L: Level Select (judges, U unlocks all). */
+  /** Space comes from InputManager: it prevents the key's default, so Phaser never sees it. */
+  override update(): void {
+    if (input.consumeCombo().includes('space')) this.play();
+  }
+
+  /** ENTER or Space: a fresh run in the Hub. L: Level Select (judges, U unlocks all). */
   private play(): void {
     playSfx(this, 'sfx-click');
     run.reset();

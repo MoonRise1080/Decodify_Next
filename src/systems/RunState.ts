@@ -8,14 +8,15 @@ import {
   type AbilityId,
   type LevelId,
 } from '@/config/run';
+import type { BossId } from '@/content/bosses';
 
 export type Abilities = Record<AbilityId, number>;
 
 /**
  * One roguelike run. Phaser-free so it is unit-tested.
  *
- * Death wipes the run: portals close again (only I stays open), abilities
- * drop to level 1, shops close, gems are lost, and only 10% of coins remain.
+ * Death costs money only: gems are lost and 10% of coins remain. Abilities,
+ * cleared levels, open portals and shops stay until a fresh game (`reset`).
  */
 export class RunState {
   coins = 0;
@@ -24,6 +25,10 @@ export class RunState {
   abilities: Abilities = { speed: 1, damage: 1, health: 1 };
   cleared = new Set<LevelId>();
   deaths = 0;
+  /** How many of those deaths each boss caused: every death from the start of his fight to its end. */
+  deathsTo: Record<BossId, number> = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
+  /** The boss whose fight has started and is not over yet. */
+  foe: BossId | null = null;
   /** Judge mode (U on Level Select): every portal and shop open. Survives death and new runs. */
   allOpen = false;
   /** Judge mode: the hero takes no damage. Toggled with U on Level Select. */
@@ -108,15 +113,15 @@ export class RunState {
     this.hp = Math.min(this.maxHp, this.hp + amount);
   }
 
-  /** Roguelike death: everything resets except 10% of the coins. */
+  /** Death: lose the gems and 90% of the coins; powers and progress stay. */
   die(): { kept: number; lost: number } {
     const kept = Math.floor(this.coins * BANK_SHARE);
     const lost = this.coins - kept;
     this.deaths += 1;
+    if (this.foe) this.deathsTo[this.foe] += 1;
+    this.foe = null;
     this.coins = kept;
     this.gems = 0;
-    this.abilities = { speed: 1, damage: 1, health: 1 };
-    this.cleared.clear();
     this.hp = this.maxHp;
     return { kept, lost };
   }
@@ -126,6 +131,8 @@ export class RunState {
     this.coins = 0;
     this.gems = 0;
     this.deaths = 0;
+    this.deathsTo = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
+    this.foe = null;
     this.abilities = { speed: 1, damage: 1, health: 1 };
     this.cleared.clear();
     this.hp = this.maxHp;

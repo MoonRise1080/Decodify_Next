@@ -6,6 +6,17 @@ import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
 import { run } from '@/systems/RunState';
+import type { GameEvents } from '@/types';
+
+/** A boss's name above his health. */
+interface BossBar {
+  box: Phaser.GameObjects.Container;
+  name: Phaser.GameObjects.Text;
+  fill: Phaser.GameObjects.Rectangle;
+}
+
+/** Messages show right under the top strip, or lower while a bar is there. */
+const TOAST_Y = { usual: 62, underBar: 98 };
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -20,9 +31,10 @@ export class HudScene extends Phaser.Scene {
   private toast!: Phaser.GameObjects.Text;
   private toastTimer?: Phaser.Time.TimerEvent;
   private gemsText!: Phaser.GameObjects.Text;
-  private bossBar!: Phaser.GameObjects.Container;
-  private bossFill!: Phaser.GameObjects.Rectangle;
-  private bossName!: Phaser.GameObjects.Text;
+  /** Whoever is fighting. */
+  private bossBar!: BossBar;
+  /** Haradhon, while a shadow fights for him. */
+  private waitingBar!: BossBar;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -31,7 +43,8 @@ export class HudScene extends Phaser.Scene {
     super(SCENES.HUD);
   }
 
-  create(data: { levelId?: string }): void {
+  /** `hint` overrides the level's own (a return visit has a different one). */
+  create(data: { levelId?: string; hint?: string }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
 
@@ -87,7 +100,7 @@ export class HudScene extends Phaser.Scene {
 
     this.toast = this.add
       // Top of the screen, under the HUD bar, see-through: never covers the hero.
-      .text(GAME.WIDTH / 2, 62, '', {
+      .text(GAME.WIDTH / 2, TOAST_Y.usual, '', {
         fontFamily: GAME.FONT,
         fontSize: '14px',
         color: '#ffffff',
@@ -101,7 +114,9 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
-    this.createBossBar();
+    this.bossBar = this.createBossBar(GAME.HEIGHT - 16);
+    this.waitingBar = this.createBossBar(86);
+    this.waitingBar.box.setScale(0.8).setAlpha(0.55);
     if (run.invincible) {
       this.add
         .text(GAME.WIDTH - 62, 50, 'INVINCIBLE', {
@@ -120,11 +135,12 @@ export class HudScene extends Phaser.Scene {
       bus.on('lives:changed', () => this.refreshStats()),
       bus.on('toast', ({ text }) => this.showToast(text)),
       bus.on('run:changed', () => this.refreshStats()),
-      bus.on('boss:hp', ({ name, hp, max }) => this.updateBoss(name, hp, max)),
+      bus.on('boss:hp', (boss) => this.updateBoss(boss)),
     );
 
-    if (level?.hint) {
-      this.time.delayedCall(400, () => this.showToast(level.hint ?? ''));
+    const hint = data.hint ?? level?.hint;
+    if (hint) {
+      this.time.delayedCall(400, () => this.showToast(hint));
     }
 
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
@@ -149,27 +165,29 @@ export class HudScene extends Phaser.Scene {
     this.livesText.setText(run.maxHp > 10 ? `♥ ${run.hp}/${run.maxHp}` : filled + empty);
   }
 
-  private createBossBar(): void {
+  private createBossBar(y: number): BossBar {
     const w = 420;
     const bg = this.add.rectangle(0, 0, w + 6, 18, 0x0b0508, 0.9).setStrokeStyle(2, 0x7a0f2a);
-    this.bossFill = this.add.rectangle(-w / 2, 0, w, 12, 0xd8324a).setOrigin(0, 0.5);
-    this.bossName = this.add
+    const fill = this.add.rectangle(-w / 2, 0, w, 12, 0xd8324a).setOrigin(0, 0.5);
+    const name = this.add
       .text(0, -16, '', { fontFamily: GAME.FONT, fontSize: '14px', color: '#ffd6d6' })
       .setOrigin(0.5, 1);
-    this.bossBar = this.add
-      .container(GAME.WIDTH / 2, GAME.HEIGHT - 16, [bg, this.bossFill, this.bossName])
+    const box = this.add
+      .container(GAME.WIDTH / 2, y, [bg, fill, name])
       .setDepth(DEPTH.hud)
       .setVisible(false);
+    return { box, name, fill };
   }
 
-  private updateBoss(name: string, hp: number, max: number): void {
-    if (max <= 0 || hp <= 0) {
-      this.bossBar.setVisible(false);
-      return;
-    }
-    this.bossBar.setVisible(true);
-    this.bossName.setText(name);
-    this.bossFill.setScale(hp / max, 1);
+  private updateBoss({ name, hp, max, waiting }: GameEvents['boss:hp']): void {
+    const [bar, other] = waiting
+      ? [this.waitingBar, this.bossBar]
+      : [this.bossBar, this.waitingBar];
+    if (other.name.text === name) other.box.setVisible(false); // he moves from one to the other
+    bar.name.setText(name);
+    bar.fill.setScale(max > 0 ? hp / max : 0, 1);
+    bar.box.setVisible(hp > 0);
+    this.toast.setY(this.waitingBar.box.visible ? TOAST_Y.underBar : TOAST_Y.usual);
   }
 
   private showToast(text: string): void {

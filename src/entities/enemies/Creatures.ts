@@ -6,7 +6,8 @@ import type { GameScene } from '@/scenes/GameScene';
  * The level roster, built on the Monsters Creatures Fantasy art:
  *   Slime  (Ghat)     slow, tanky, hops over gaps
  *   Rat    (Grove)    patrols, then charges when it sees you
- *   Bat    (Thicket)  flies, swoops at you, returns to its roost
+ *   Bat    (Grove)    flies, swoops at you, hangs still for a moment, returns to its roost
+ *   Passing bat (Thicket)  comes out of the dark, swoops through you once and is gone
  *   Mimic  (Keep)     a closed chest until you get close, then chases
  */
 abstract class Creature extends Enemy {
@@ -72,7 +73,7 @@ export class Rat extends Creature {
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, 'rat', 1.1);
-    this.hp = 2;
+    this.hp = 1; // any hit kills
     this.points = 100;
   }
 
@@ -86,10 +87,25 @@ export class Rat extends Creature {
   }
 }
 
+/** A fast swoop, a pause that gives the hero time to hit back, then a slow flight home. */
+const BAT = {
+  sight: 280,
+  swoopSpeed: 210,
+  swoopMs: 1100,
+  hangMs: 1500,
+  /** Slower than the hero, or the flight home would be a second attack. */
+  homeSpeed: 140,
+  /** After the pause it cannot swoop again for this long, ms. */
+  restMs: 1500,
+};
+/** After its only swoop a passing bat climbs away for this long, ms, then flies off as it fades. */
+const PASSING = { climbMs: 500, fadeMs: 400 };
+
 export class Bat extends Creature {
   private homeX: number;
   private homeY: number;
   private swoopUntil = 0;
+  private hangUntil = 0;
   private restUntil = 0;
 
   constructor(scene: GameScene, x: number, y: number) {
@@ -102,25 +118,96 @@ export class Bat extends Creature {
     this.points = 110;
   }
 
-  protected tick(time: number): void {
+  protected tick(time: number, _delta: number): void {
     const { dx, dy, dist } = this.sense();
-    if (time > this.restUntil && time > this.swoopUntil && dist < 280) {
-      this.swoopUntil = time + 1100;
-      this.restUntil = time + 2600;
-      this.scene.physics.velocityFromRotation(Math.atan2(dy, dx), 210, this.body.velocity);
+    const { velocity } = this.body;
+    if (time > this.restUntil && dist < BAT.sight) {
+      this.swoopUntil = time + BAT.swoopMs;
+      this.hangUntil = this.swoopUntil + BAT.hangMs;
+      this.restUntil = this.hangUntil + BAT.restMs;
+      this.scene.physics.velocityFromRotation(Math.atan2(dy, dx), BAT.swoopSpeed, velocity);
+    } else if (time > this.hangUntil) {
+      this.drift(time);
     } else if (time > this.swoopUntil) {
-      // Drift home with a lazy figure-of-eight.
-      const tx = this.homeX + Math.sin(time / 700) * 40;
-      const ty = this.homeY + Math.sin(time / 350) * 12;
-      this.setVelocity((tx - this.x) * 2.5, (ty - this.y) * 2.5);
+      velocity.set(0, 0);
     }
-    this.setFlipX(this.body.velocity.x < 0);
+    this.faceAhead();
+  }
+
+  /** Drift home with a lazy figure-of-eight. */
+  protected drift(time: number): void {
+    const tx = this.homeX + Math.sin(time / 700) * 40;
+    const ty = this.homeY + Math.sin(time / 350) * 12;
+    this.body.velocity.set((tx - this.x) * 2.5, (ty - this.y) * 2.5).limit(BAT.homeSpeed);
+  }
+
+  protected faceAhead(): void {
+    const { x } = this.body.velocity;
+    if (x !== 0) this.setFlipX(x < 0);
   }
 
   protected override onHurt(fromX: number): void {
-    // Cancel the swoop; the stun holds the bat in the air where it was hit.
+    // Cancel the swoop: the bat stays in the air where it was hit, also after the stun.
     this.swoopUntil = 0;
     super.onHurt(fromX);
+  }
+}
+
+/**
+ * A bat that swoops a single time, through where the hero stands and up again, and is gone.
+ * A hit stops it for a moment, so the hero can finish it.
+ */
+export class PassingBat extends Bat {
+  /**
+   * Ms until it reaches the hero, and until it flies off. Counted in frame deltas, like its
+   * flight, or on a slow computer it would turn away before it gets there.
+   */
+  private reachIn = 0;
+  private leaveIn = Infinity;
+
+  protected override tick(time: number, delta: number): void {
+    const { velocity } = this.body;
+    if (this.leaveIn === Infinity) {
+      if (this.sense().dist < BAT.sight) this.swoop();
+      else this.drift(time);
+    } else {
+      this.reachIn -= delta;
+      this.leaveIn -= delta;
+      if (this.reachIn <= 0) velocity.y = -Math.abs(velocity.y);
+      if (this.leaveIn <= 0) this.leave();
+    }
+    this.faceAhead();
+  }
+
+  protected override onHurt(fromX: number): void {
+    super.onHurt(fromX);
+    this.reachIn = 0;
+    this.leaveIn = BAT.hangMs - this.stunMs; // starts when the stun is over
+  }
+
+  private swoop(): void {
+    const { velocity, center } = this.body;
+    // Aims at the middle of his body, measured from his drawing: in the frame after a respawn
+    // the body itself is not in its place yet.
+    const { x, y, displayOriginY, body } = this.game.player;
+    const middle = y - displayOriginY + body.offset.y + body.halfHeight;
+    velocity.set(x - center.x, middle - center.y);
+    this.reachIn = (velocity.length() / BAT.swoopSpeed) * 1000;
+    this.leaveIn = this.reachIn + PASSING.climbMs;
+    velocity.setLength(BAT.swoopSpeed);
+  }
+
+  /** It flies off and fades, without coins. */
+  private leave(): void {
+    this.alive = false; // nothing hits it any more, and it hurts nobody
+    this.body.checkCollision.none = true;
+    this.body.velocity.set(this.flipX ? -1 : 1, -1).setLength(BAT.swoopSpeed);
+    this.scene.tweens.add({
+      targets: this,
+      alpha: 0,
+      duration: PASSING.fadeMs,
+      onComplete: () => this.destroy(),
+    });
   }
 }
 

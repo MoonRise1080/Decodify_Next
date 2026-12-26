@@ -26,6 +26,8 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  /** No placeholder: only drawn when the art exists. */
+  tileEdge: 'tile-edge',
 } as const;
 
 type Ctx = CanvasRenderingContext2D;

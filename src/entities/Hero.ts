@@ -25,13 +25,13 @@ const COMBO_WINDOW_SCALE = 0.75;
  *   Space → A → S → D combo 3      → chain ends
  *
  * Every attack plays its animation at its configured frame rate. Each step's
- * hitbox only lands when its attack animation finishes. Combo windows are fixed
+ * hit lands once, on its impact frame. Combo windows are fixed
  * timelines measured from the key press that started the step, whether the
  * animation has finished or not; pressing the next key inside its window queues
  * that attack behind the currently playing animation, so queued attacks play in
- * order and each lands its hit at the end of its own animation. Space (quick
- * attack) is always available, breaks any active chain/window, clears the queue
- * and restarts the quick attack. An invalid A/S/D press cancels further chaining
+ * order. Space (quick attack) is always available and begins a fresh chain: it
+ * interrupts A, S and D, and during a quick attack it queues the next one (at
+ * most one) instead of restarting. An invalid A/S/D press cancels further chaining
  * while the valid active/queued attacks still play out. Taking a hit breaks the
  * chain; the damage is applied by the scene through `hurt` (see `Hero.hurt` and
  * `GameScene.handleEnemy`). Timings, animation frames and hit areas are data in
@@ -40,6 +40,8 @@ const COMBO_WINDOW_SCALE = 0.75;
  * While an attack animation plays the hero slides to a stop and cannot jump or
  * turn. While a combo window is open, movement is allowed at 75% move speed
  * and 75% jump power (the attack animation keeps playing while moving).
+ * Outside a window, a new arrow or jump press cancels the attack and the chain
+ * so the hero can move; a hit that has not landed yet is lost.
  */
 export class Hero extends Player {
   private readonly comboChain: ComboChain;
@@ -47,6 +49,9 @@ export class Hero extends Player {
   private dodgeUntil = 0;
   private dodgeReadyAt = 0;
   private nextGhostAt = 0;
+
+  /** Who the latest attack of this combo hit. */
+  private readonly lastHits = new Set<Enemy>();
 
   /** Last hit area, in world px (for debugging and tests). */
   lastHitbox?: Phaser.Geom.Rectangle;
@@ -57,6 +62,7 @@ export class Hero extends Player {
       (spec.combo ?? []).map((step) => ({
         key: step.key,
         animationMs: ((step.swing.length + step.recover.length) / step.frameRate) * 1000,
+        hitMs: (step.hitFrame / step.frameRate) * 1000,
         windowStartMs: step.windowStartMs,
         windowEndMs: step.windowEndMs,
       })),
@@ -81,6 +87,14 @@ export class Hero extends Player {
     return this.steps[this.comboChain.playingStep]?.name ?? null;
   }
 
+  /**
+   * The attack before `combo` (1, 2 and 3 for A, S and D) hit `enemy`, and `combo` is on its way:
+   * queued behind it or swinging.
+   */
+  followsUpOn(enemy: Enemy, combo: number): boolean {
+    return this.lastHits.has(enemy) && this.comboChain.isComing(combo);
+  }
+
   private get steps(): ComboStep[] {
     return this.spec.combo ?? [];
   }
@@ -95,6 +109,7 @@ export class Hero extends Player {
 
   override update(time: number, delta: number): void {
     if (this.dead) return;
+    this.updateMoveCancel();
     this.updateCombo(time);
 
     if (this.updateDodge(time)) return;
@@ -184,6 +199,17 @@ export class Hero extends Player {
 
   /* ------------------------------------------------------------ combo */
 
+  /** Runs before this frame's combo keys, so pressing an arrow and Space together attacks. */
+  private updateMoveCancel(): void {
+    if (this.attacking && this.comboChain.inWindow) {
+      // Already moving at 75%. If the key is still held when the window closes,
+      // the press is still queued and cancels then, so the hero is not stopped.
+      if (!input.left && !input.right) input.consumeMovePress();
+      return;
+    }
+    if (input.consumeMovePress() && this.attacking) this.comboChain.cancelToMove();
+  }
+
   private updateCombo(time: number): void {
     const keys = input.consumeCombo();
     const update = this.comboChain.update(time);
@@ -191,7 +217,7 @@ export class Hero extends Player {
     if (update.hitSteps.length > 0 && !this.isStunned(time)) {
       for (const stepIndex of update.hitSteps) {
         const step = this.steps[stepIndex];
-        if (step) this.strike(step);
+        if (step) this.strike(step, stepIndex);
       }
     }
     for (const stepIndex of update.startedSteps) this.startStep(stepIndex);
@@ -201,6 +227,8 @@ export class Hero extends Player {
 
     for (const key of keys) {
       const outcome = this.comboChain.press(key, time);
+      // The latest press wins: an accepted attack overrides an earlier move press.
+      if (outcome.result !== 'ignored' && outcome.result !== 'cancelled') input.consumeMovePress();
       if (outcome.startedStep !== null) this.startStep(outcome.startedStep);
     }
   }
@@ -209,6 +237,7 @@ export class Hero extends Player {
     const step = this.steps[index];
     if (!step) return;
 
+    if (index === 0) this.lastHits.clear();
     // Play the full swing+recover clip at its original frame rate.
     this.play({ key: comboAnimKey(index, 'full'), frameRate: step.frameRate });
     playSfx(this.scene, 'sfx-attack', 0.45);
@@ -225,13 +254,14 @@ export class Hero extends Player {
    * step. Damage = the step's damage (1, 2, 3, 4 along the combo) × the run's
    * damage ability (see GameScene.strikeEnemy). A hit stuns the enemy.
    */
-  private strike(step: ComboStep): void {
+  private strike(step: ComboStep, index: number): void {
     const { reach, back, height } = step.hitbox;
     const facing = this.flipX ? -1 : 1;
     const cx = this.body.center.x;
     const left = facing > 0 ? cx - back : cx - reach;
     const area = new Phaser.Geom.Rectangle(left, this.body.bottom - height, reach + back, height);
     this.lastHitbox = area;
+    this.lastHits.clear();
 
     const game = this.scene as GameScene;
     const groups = game.groups;
@@ -243,7 +273,8 @@ export class Hero extends Player {
       const box = new Phaser.Geom.Rectangle(b.x, b.y, b.width, b.height);
       if (!Phaser.Geom.Intersects.RectangleToRectangle(area, box)) continue;
       // HP, run damage ability, coin drops and bosses are handled by the scene.
-      game.strikeEnemy(enemy, step.damage);
+      this.lastHits.add(enemy);
+      game.strikeEnemy(enemy, step.damage, index);
     }
   }
 }

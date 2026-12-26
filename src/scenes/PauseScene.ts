@@ -40,8 +40,14 @@ export class PauseScene extends Phaser.Scene {
     new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() });
     new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() });
 
+    // Leave the stage; pointless in the village itself.
+    if (this.canLeave) {
+      new Button(this, GAME.WIDTH / 2, 412, 'Return to village', { onClick: () => this.leave() });
+    }
+
+    const leaveHint = this.canLeave ? '      F  village' : '';
     this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
+      .text(GAME.WIDTH / 2, 470, `ESC / P  resume      R  restart      Q  quit${leaveHint}`, {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#c9d6e8',
@@ -55,17 +61,35 @@ export class PauseScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-Q', () => this.quit());
   }
 
+  /** F comes from InputManager: it prevents the key's default, so Phaser never sees `keydown-F`. */
+  override update(): void {
+    if (input.consumeInteract() && this.canLeave) this.leave();
+  }
+
+  private get canLeave(): boolean {
+    return this.levelId !== 'hub';
+  }
+
   private resume(): void {
+    input.clearTransient(); // keys pressed while paused must not act now
     this.scene.resume(SCENES.GAME);
     this.scene.stop();
   }
 
   private restart(): void {
+    this.startLevel(this.levelId);
+  }
+
+  private leave(): void {
+    this.startLevel('hub');
+  }
+
+  private startLevel(levelId: string): void {
     const manager = this.scene.manager;
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
-    manager.start(SCENES.GAME, { levelId: this.levelId });
+    manager.start(SCENES.GAME, { levelId });
   }
 
   private quit(): void {

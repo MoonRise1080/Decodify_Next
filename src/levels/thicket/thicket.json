@@ -42,7 +42,8 @@
     {
       "type": "enemy.bat",
       "x": 24,
-      "y": 10
+      "y": 10,
+      "once": true
     },
     {
       "type": "enemy.slime",
@@ -52,7 +53,8 @@
     {
       "type": "enemy.bat",
       "x": 46,
-      "y": 5
+      "y": 5,
+      "once": true
     },
     {
       "type": "enemy.slime",
@@ -62,16 +64,12 @@
     {
       "type": "enemy.bat",
       "x": 66,
-      "y": 9
+      "y": 9,
+      "once": true
     },
     {
       "type": "enemy.rat",
       "x": 75,
-      "y": 14
-    },
-    {
-      "type": "enemy.mimic",
-      "x": 84,
       "y": 14
     },
     {

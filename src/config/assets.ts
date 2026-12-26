@@ -1,3 +1,5 @@
+import { BOSS_LOOKS, BOSSES } from '@/content/bosses';
+
 /**
  * Asset manifest: texture key -> art file in `src/assets/`.
  *
@@ -24,9 +26,11 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'walker', file: 'enemy-crawler/crawler.png', frame: { width: 32, height: 32 } },
   { key: 'coin', file: 'gold/gold.png' },
   { key: 'goal', file: 'portal/portal.png' },
+  // Ground of the stages, cut from the Hub's floor (`bg-hub`) so both look the same.
   { key: 'tile-grass', file: 'tiles/top.png' },
   { key: 'tile-dirt', file: 'tiles/fill.png' },
   { key: 'tile-oneway', file: 'tiles/oneway.png' },
+  { key: 'tile-edge', file: 'tiles/edge.png' },
   { key: 'bg-water', file: 'backgrounds/water.png' },
   { key: 'bg-grove', file: 'backgrounds/grove.png' },
   { key: 'bg-thicket', file: 'backgrounds/thicket.png' },
@@ -35,6 +39,8 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   // Shops-open copy of the Hub's middle screen. No placeholder: only drawn when
   // the file exists. Composed from the GandalfHardcore pack (see config/hub.ts).
   { key: 'bg-hub-shops-open', file: 'backgrounds/hub-shops-open.png' },
+  // Boss sheets: one row per animation, described in src/content/bosses.ts.
+  ...BOSS_LOOKS.map(({ id, key, file }) => ({ key, file, frame: BOSSES[id].sheet.frame })),
 ];
 
 const FOUND = import.meta.glob('../assets/**/*.{png,webp}', {

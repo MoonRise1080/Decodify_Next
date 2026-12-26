@@ -1,11 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
+import { STORY } from '@/content/story';
+import { bossLine } from '@/systems/BossLines';
 
 /**
  * End-to-end smoke tests.
  *
  * They prove the built game boots into the Hub, survives input, that beating a
- * boss and rescuing the villager returns to the Hub with the next portal open,
- * and that the U judge shortcut unlocks every level — all without a runtime error.
+ * boss and rescuing the villager returns to the Hub with the next portal open, that
+ * his shadow waits in the cleared level and gives a gem,
+ * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
+ * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
+ * his sons and strikes from the dark first, and that a bat pauses after its swoop, or
+ * is gone in the Thicket — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -61,7 +67,9 @@ test('boots into the Hub and survives movement and attack input', async ({ page 
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('beating the Ghat boss and rescuing the villager opens the next portal', async ({ page }) => {
+test('beating the Ghat boss opens the next portal and leaves his shadow behind', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
   await page.keyboard.press('Enter');
@@ -74,12 +82,20 @@ test('beating the Ghat boss and rescuing the villager opens the next portal', as
   );
   await expect.poll(() => levelId(page)).toBe('ghat');
 
-  // Defeat the boss through the same path the hero's combo uses.
-  await page.evaluate(() => {
+  // Defeat the boss through the same path the hero's combo uses, with the hero high in the air
+  // by the right wall: the gem must not land out of reach, in the wall or behind it.
+  const gem = await page.evaluate(() => {
     const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
-    const boss = scene.groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
-    boss.hit(boss.hp, scene.player.x);
+    const { player, level, groups } = scene;
+    const boss = groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
+    const wall = level.widthPx - level.tileSize;
+    const ground = player.y;
+    player.body.reset(wall - 16, ground - 100);
+    boss.hit(boss.hp, player.x);
+    const gem = groups.coins.getChildren().at(-1);
+    return { isGem: gem.isGem, fromWall: wall - gem.x, up: Math.round((ground - gem.y) / 10) };
   });
+  expect(gem).toEqual({ isGem: true, fromWall: 76, up: 4 });
   await page.waitForTimeout(600);
 
   // Walk into the freed villager.
@@ -97,6 +113,36 @@ test('beating the Ghat boss and rescuing the villager opens the next portal', as
       .map((portal: any) => portal.options.locked),
   );
   expect(portals).toEqual([false, false, true, true]);
+
+  // Back in the cleared level: no captive, but the stronger shadow of the boss.
+  await page.evaluate(() =>
+    (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+      .getScene('Game')
+      .scene.start('Game', { levelId: 'ghat' }),
+  );
+  await expect.poll(() => levelId(page)).toBe('ghat');
+  const shadow = await page.evaluate(() => {
+    const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+    const boss = scene.groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
+    const { key } = boss.texture;
+    const before = { key, health: boss.maxHp / boss.def.hp, captives: scene.captives.length };
+    const { player } = scene;
+    player.body.reset(boss.x - 60, boss.arena.floor - (player.body.bottom - player.y) - 1);
+    (window as { boss?: any }).boss = boss;
+    return before;
+  });
+  expect(shadow).toEqual({ key: 'boss-son1-shadow', health: 2, captives: 0 });
+  await page.waitForFunction(() => (window as { boss?: any }).boss.lastHitbox);
+  const drop = await page.evaluate(() => {
+    const { boss } = window as { boss?: any };
+    const { coins } = boss.scene.groups;
+    const gems = () => coins.getChildren().filter((coin: any) => coin.isGem).length;
+    const before = gems();
+    boss.hit(boss.hp, boss.x);
+    return [before, gems()];
+  });
+  expect(drop).toEqual([0, 1]);
+  await page.waitForFunction(() => !(window as { boss?: any }).boss.active);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
@@ -113,4 +159,351 @@ test('U on Level Select unlocks every level', async ({ page }) => {
   );
   expect(unlocked).toEqual(expect.arrayContaining(['hub', 'ghat', 'grove', 'thicket', 'keep']));
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+/** Start a fresh run and go straight to a level. */
+async function enterLevel(page: Page, level: string): Promise<void> {
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => levelId(page)).toBe('hub');
+  await goTo(page, level);
+}
+
+/** Go straight to another level, and wait until it and its HUD have started. */
+async function goTo(page: Page, level: string): Promise<void> {
+  await page.evaluate(
+    (levelId) =>
+      (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+        .getScene('Game')
+        .scene.start('Game', { levelId }),
+    level,
+  );
+  await page.waitForFunction((level) => {
+    const { scene } = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    return scene.getScene('Hud').levelId === level && scene.isActive('Hud');
+  }, level);
+}
+
+test.describe('bosses and bats', () => {
+  test.describe.configure({ mode: 'parallel' });
+
+  for (const [level, boss] of [
+    ['ghat', 'Youngest Son'],
+    ['grove', 'Middle Son'],
+    ['thicket', 'Eldest Son'],
+    ['keep', 'Haradhon'],
+  ] as const) {
+    test(`${boss} waits, warns, hits the hero and stays in his arena`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await enterLevel(page, level);
+
+      // He stands idle, in front of the cage if there is one, while the hero is far away.
+      await page.waitForTimeout(500);
+      const waiting = await page.evaluate(() => {
+        const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+        const boss = scene.groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
+        const cage = scene.captives[0];
+        return {
+          awake: boss.awake,
+          anim: boss.anims.getName(),
+          nearCage: !cage || (boss.x < cage.x && cage.x - boss.x < 130),
+        };
+      });
+      expect(waiting).toEqual({
+        awake: false,
+        anim: expect.stringMatching(/-idle$/),
+        nearCage: true,
+      });
+
+      // Alone with the boss, within reach of his weapon.
+      await page.evaluate(() => {
+        const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+        const enemies = [...scene.groups.enemies.getChildren()];
+        const boss = enemies.find((enemy: any) => enemy.maxHp);
+        for (const enemy of enemies) if (enemy !== boss) enemy.destroy();
+        const { body } = scene.player;
+        body.reset(boss.x - 70, boss.arena.floor - (body.bottom - scene.player.y) - 1);
+        (window as { boss?: any }).boss = boss;
+      });
+      await page.waitForFunction(() => (window as { boss?: any }).boss.mark.visible);
+
+      // A hit stuns him, but his warning and its hit zone stay, and the attack still comes.
+      const hit = await page.evaluate(() => {
+        const { boss, __DECODIFY__ } = window as { boss?: any; __DECODIFY__?: any };
+        boss.hit(1, __DECODIFY__.scene.getScene('Game').player.x);
+        const zone = boss.zone.commandBuffer.length > 0;
+        return { stunned: boss.brain.stunned, warns: boss.mark.visible, zone };
+      });
+      expect(hit).toEqual({ stunned: true, warns: true, zone: true });
+      await page.waitForFunction(() => {
+        const { boss, __DECODIFY__ } = window as { boss?: any; __DECODIFY__?: any };
+        const { player, time } = __DECODIFY__.scene.getScene('Game');
+        return boss.lastHitbox && player.isInvulnerable(time.now);
+      });
+
+      const place = await page.evaluate(() => {
+        const { body, arena, hp, maxHp } = (window as { boss?: any }).boss;
+        const inside = body.left >= arena.left - 2 && body.right <= arena.right + 2;
+        return { inside, aboveGround: body.bottom <= arena.floor + 2, lost: maxHp - hp };
+      });
+      expect(place).toEqual({ inside: true, aboveGround: true, lost: 1 });
+
+      // One blow ends a son: he falls, fades and is gone. Haradhon has a test of his own.
+      if (level !== 'keep') {
+        await page.evaluate(() => {
+          const { boss } = window as { boss?: any };
+          boss.hit(boss.hp, boss.x);
+        });
+        await page.waitForFunction(() => !(window as { boss?: any }).boss.active);
+      }
+      expect(errors, errors.join('\n')).toEqual([]);
+    });
+  }
+
+  /** Space, A, S, D against the Youngest, during his warning or in his opening. */
+  async function comboAgainstBoss(page: Page, when: 'warning' | 'opening') {
+    await enterLevel(page, 'ghat');
+    await page.evaluate((opening) => {
+      const w = window as { __DECODIFY__?: any; boss?: any; blows?: any[] };
+      const scene = w.__DECODIFY__.scene.getScene('Game');
+      const enemies = [...scene.groups.enemies.getChildren()];
+      const boss = enemies.find((enemy: any) => enemy.maxHp);
+      for (const enemy of enemies) if (enemy !== boss) enemy.destroy();
+      const { body } = scene.player;
+      body.reset(boss.x - 60, boss.arena.floor - (body.bottom - scene.player.y) - 1);
+
+      if (opening) {
+        boss.wake();
+        boss.brain.interrupt([{ do: 'rest', ms: 60_000 }]);
+      }
+
+      const press = (code: string, keyCode: number) => {
+        for (const type of ['keydown', 'keyup']) {
+          const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true });
+          Object.defineProperty(event, 'keyCode', { get: () => keyCode });
+          window.dispatchEvent(event);
+        }
+      };
+      // Each key in its window, by the clock of the game, so a slow computer cannot miss one.
+      const keys: [string, number][] = [
+        ['Space', 32],
+        ['KeyA', 65],
+        ['KeyS', 83],
+        ['KeyD', 68],
+      ];
+      const blows: any[] = (w.blows = []);
+      const { comboChain } = scene.player;
+      let pressed = 0;
+      let { hp } = boss;
+      scene.events.on('update', () => {
+        const start = opening ? boss.brain.step?.do === 'rest' : boss.mark.visible;
+        const ready = pressed === 0 ? start : comboChain.inWindow;
+        if (pressed < 4 && comboChain.step === pressed - 1 && ready) press(...keys[pressed++]!);
+        if (boss.hp < hp) {
+          const { stunLeft, swinging } = boss.brain;
+          blows.push({ stun: stunLeft, swinging, mark: boss.mark.visible, x: boss.body.center.x });
+        }
+        hp = boss.hp;
+      });
+      w.boss = boss;
+    }, when === 'opening');
+
+    await page.waitForFunction(() => (window as { blows?: any[] }).blows?.length === 4);
+    await page.waitForFunction(() => !(window as { boss?: any }).boss.brain.stunned);
+    return page.evaluate(() => {
+      const { boss, blows } = window as { boss?: any; blows?: any[] };
+      return { blows: blows!, x: boss.body.center.x, swung: Boolean(boss.lastHitbox) };
+    });
+  }
+
+  test('Space, A cancels a swing, S stuns the boss in place and D throws him back', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    const { blows, x, swung } = await comboAgainstBoss(page, 'warning');
+    const [space, a, s, d] = blows;
+    expect(space).toMatchObject({ swinging: true, mark: true });
+    expect(a).toMatchObject({ swinging: false, mark: false });
+    expect(s.stun).toBeGreaterThan(400);
+    expect(s.stun).toBeLessThanOrEqual(500);
+    expect(Math.abs(d.x - s.x)).toBeLessThan(15); // D has already begun to throw him back
+    expect(x - s.x).toBeGreaterThan(100);
+    expect(swung).toBe(false);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('the same combo in his opening only hits him', async ({ page }) => {
+    const errors = collectErrors(page);
+    const { blows, x } = await comboAgainstBoss(page, 'opening');
+    for (const { stun } of blows) expect(stun).toBeLessThanOrEqual(250);
+    expect(x - blows[2].x).toBeLessThan(50); // the small push of S and of D
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('the sons mock the hero for his deaths when he comes back', async ({ page }) => {
+    const errors = collectErrors(page);
+    /** Wake the boss of the level, and read what he says. */
+    const wake = () =>
+      page.evaluate(() => {
+        const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+        const boss = scene.groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
+        boss.hit(1, 0);
+        return scene.scene.get('Hud').toast.text;
+      });
+    const [youngest, middle] = [STORY.levels.water, STORY.levels.grove].map(
+      ({ boss }) => boss.split(',')[0],
+    );
+    const deathsTo = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
+
+    await enterLevel(page, 'ghat');
+    const first = bossLine('son1', { deaths: 0, deathsTo });
+    expect(await wake()).toBe(`${youngest}: “${first}”`);
+
+    // The hero dies in that fight, wakes up in the village and returns.
+    await page.evaluate(() =>
+      (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').damagePlayer(99),
+    );
+    await expect.poll(() => levelId(page), { timeout: 10_000 }).toBe('hub');
+    const once = { deaths: 1, deathsTo: { ...deathsTo, son1: 1 } };
+    await goTo(page, 'ghat');
+    expect(bossLine('son1', once)).not.toBe(first);
+    expect(await wake()).toBe(`${youngest}: “${bossLine('son1', once)}”`);
+    await goTo(page, 'grove');
+    expect(await wake()).toBe(`${middle}: “${bossLine('son2', once)}”`);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('Haradhon calls his sons in order and strikes from the dark before he falls', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const errors = collectErrors(page);
+    await enterLevel(page, 'keep');
+
+    // The hero stands still and cannot die, and each blow is far stronger than any real one.
+    await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const enemies = [...scene.groups.enemies.getChildren()];
+      const boss = enemies.find((enemy: any) => enemy.maxHp);
+      for (const enemy of enemies) if (enemy !== boss) enemy.destroy();
+      const { player } = scene;
+      const floor = boss.arena.floor;
+      player.body.reset(boss.x - 250, floor - (player.body.bottom - player.y) - 1);
+
+      const hud = scene.scene.get('Hud');
+      const bars = () =>
+        [hud.waitingBar, hud.bossBar].map(({ box, name }: any) => (box.visible ? name.text : ''));
+      const fight = {
+        marks: [],
+        sons: [],
+        bars: [],
+        lowest: 999,
+        strikes: 0,
+        hurt: 0,
+        lit: true,
+      };
+      Object.assign(window, { boss, fight });
+      scene.damagePlayer = () => fight.hurt++;
+      let step: any;
+      let called: any;
+      scene.events.on('update', () => {
+        const { brain, phases, son } = boss;
+        const marks = fight.marks as number[];
+        const sons = fight.sons as unknown[];
+        const shown = fight.bars as unknown[];
+        if (phases.begun > marks.length) marks.push(+(boss.hp / boss.maxHp).toFixed(2));
+        if (son !== called) sons.push([son.id, son.maxHp]);
+        called = son;
+        if (brain.step !== step && ['call', 'rest'].includes(brain.step?.do)) shown.push(bars());
+        if (brain.step?.do === 'watch') {
+          fight.lowest = Math.min(fight.lowest, floor - boss.body.bottom);
+        }
+        if (brain.step !== step && brain.step?.do === 'strike' && boss.dark) fight.strikes++;
+        step = brain.step;
+        fight.lit = !boss.darkness?.shade.visible;
+        const target = son?.alive ? son : boss;
+        if (target.alive && !boss.dark) target.hit(1000, player.x);
+      });
+    });
+    await page.waitForFunction(() => !(window as { boss?: any }).boss.active, undefined, {
+      timeout: 60_000,
+    });
+
+    const fight = await page.evaluate(() => (window as { fight?: any }).fight);
+    expect(fight.marks).toEqual([0.75, 0.5, 0.25, 0.1]);
+    expect(fight.sons).toEqual([
+      ['son1', 16],
+      ['son2', 22],
+      ['son3', 24],
+    ]);
+    const alone = ['', 'Haradhon, Vessel of the Curse'];
+    const behind = (son: string) => ['Haradhon, Vessel of the Curse', `Shadow of the ${son} Son`];
+    expect(fight.bars.slice(0, 6), 'his own bar at the top while a son fights').toEqual([
+      behind('Youngest'),
+      alone,
+      behind('Middle'),
+      alone,
+      behind('Eldest'),
+      alone,
+    ]);
+    expect(fight.lowest, 'above a jump with the highest blow').toBeGreaterThan(211);
+    expect(fight.strikes, 'one after the second son, three at the end').toBe(4);
+    expect(fight.hurt).toBeGreaterThan(0);
+    expect(fight.lit).toBe(true);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('a bat hangs still after its swoop', async ({ page }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'grove');
+    await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const enemies = [...scene.groups.enemies.getChildren()];
+      const bat = enemies.filter((enemy: any) => enemy.texture.key === 'enemy-bat').pop();
+      for (const enemy of enemies) if (enemy !== bat) enemy.destroy();
+      const { body } = scene.player;
+      body.reset(bat.x - 120, 480 - (body.bottom - scene.player.y) - 1);
+      (window as { bat?: any }).bat = bat;
+    });
+    const phase = (name: string) =>
+      page.waitForFunction((name) => {
+        const { bat } = window as { bat?: any };
+        const now = bat.scene.time.now;
+        const { x, y } = bat.body.velocity;
+        const still = now > bat.swoopUntil + 50 && now < bat.hangUntil - 700;
+        if (name === 'swoops') return now < bat.swoopUntil && Math.hypot(x, y) > 150;
+        return still && { x: bat.x, y: bat.y };
+      }, name);
+    await phase('swoops');
+    const before = await (await phase('hangs still')).jsonValue();
+    await page.waitForTimeout(500);
+    const after = await page.evaluate(() => {
+      const { bat } = window as { bat?: any };
+      return { x: bat.x, y: bat.y };
+    });
+    expect(after).toEqual(before);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('a bat of the Thicket swoops through the hero once and is gone', async ({ page }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'thicket');
+    await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const enemies = [...scene.groups.enemies.getChildren()];
+      const bat = enemies.find((enemy: any) => enemy.texture.key === 'enemy-bat');
+      for (const enemy of enemies) if (enemy !== bat) enemy.destroy();
+      const { body } = scene.player;
+      body.reset(bat.x + 200, 480 - (body.bottom - scene.player.y) - 1);
+      const swoop = { from: bat.x, to: 0, hurt: 0 };
+      scene.damagePlayer = () => swoop.hurt++;
+      scene.events.on('update', () => bat.active && (swoop.to = bat.x));
+      Object.assign(window, { bat, swoop });
+    });
+    await page.waitForFunction(() => !(window as { bat?: any }).bat.active);
+    const { from, to, hurt } = await page.evaluate(() => (window as { swoop?: any }).swoop);
+    expect(to - from, 'flies on past the hero').toBeGreaterThan(230);
+    expect(hurt).toBeGreaterThan(0);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
 });

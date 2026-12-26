@@ -12,13 +12,15 @@ import type { ComboKey } from '@/systems/InputManager';
  *   Space → A → S → D combo 3      → chain ends
  *
  * Pressing the next key inside its window queues that attack behind the one
- * currently animating; queued attacks play in order, each landing its hit when
- * its own animation finishes.
+ * currently animating; queued attacks play in order, each landing its hit on
+ * its own impact frame.
  */
 export interface ComboChainStep {
   key: ComboKey;
   /** Duration of this step's attack animation in ms. */
   animationMs: number;
+  /** The hit lands this many ms after the animation starts (before it ends). */
+  hitMs: number;
   /** Window opens this many ms after this step's key press. */
   windowStartMs: number;
   /** Window closes this many ms after this step's key press (inclusive). */
@@ -26,7 +28,7 @@ export interface ComboChainStep {
 }
 
 export type ComboPhase = 'idle' | 'attack';
-export type ComboPressResult = 'started' | 'advanced' | 'ignored' | 'cancelled';
+export type ComboPressResult = 'started' | 'queued' | 'advanced' | 'ignored' | 'cancelled';
 
 export interface ComboPressOutcome {
   result: ComboPressResult;
@@ -35,7 +37,7 @@ export interface ComboPressOutcome {
 }
 
 export interface ComboUpdate {
-  /** Animation steps whose full animation finished on this update (hits land now), in order. */
+  /** Animation steps that reached their impact frame on this update (hits land now), in order. */
   hitSteps: number[];
   /** Queued animation steps that started playing on this update, in order. */
   startedSteps: number[];
@@ -45,6 +47,9 @@ export interface ComboUpdate {
 
 interface ActiveAnimation {
   step: number;
+  hitsAt: number;
+  /** True once the hit was reported, so each attack lands exactly once. */
+  landed: boolean;
   endsAt: number;
 }
 
@@ -57,7 +62,7 @@ interface ActiveAnimation {
  * any other combo key (A/S/D) when it is not valid for the open window sets the
  * `cancelled` flag: no further combo presses are accepted for this chain, but
  * already-active and queued valid attacks still play out and land their hits.
- * Attack animations play in order and each reports its hit when it finishes.
+ * Attack animations play in order and each reports its hit once, on impact.
  * Animations, movement and hitboxes stay in the Hero; this class is
  * Phaser-free and unit-tested.
  */
@@ -69,6 +74,8 @@ export class ComboChain {
   private now = 0;
   /** True after an invalid A/S/D press: chain cannot advance further, only play out. */
   private cancelledFlag = false;
+  /** After `cancelToMove`: a quick attack pressed before this time waits for it. */
+  private readyAt = 0;
 
   constructor(private readonly steps: readonly ComboChainStep[]) {}
 
@@ -115,12 +122,20 @@ export class ComboChain {
     return this.pending.length;
   }
 
+  /** True from the moment `step` is the next attack to play until its hit lands. */
+  isComing(step: number): boolean {
+    if (this.activeAnim?.step === step) return !this.activeAnim.landed;
+    return this.pending[0] === step;
+  }
+
   /**
    * Process a key press at `time`.
    *
-   * The quick-attack key (Space) is always available: it starts a fresh chain
-   * from idle or breaks an active chain/window, clears queued attacks and the
-   * canceled flag, and restarts the quick attack.
+   * The quick-attack key (Space) is always available and always begins a fresh
+   * chain: it clears queued attacks and the canceled flag, and the next window
+   * counts from this press. While a quick attack is playing, that attack
+   * finishes and one more is queued behind it, so mashing never throws a swing
+   * away. Otherwise the quick attack starts at once, interrupting A, S or D.
    *
    * For A/S/D: the expected next key is accepted only when `time` is inside the
    * current logical step's window; it queues behind the playing animation (or
@@ -133,11 +148,19 @@ export class ComboChain {
 
     const firstKey = this.steps[0]?.key;
     if (firstKey && key === firstKey) {
+      const playingQuick = this.activeAnim?.step === 0 ? this.activeAnim : null;
+      const readyAt = this.readyAt;
       if (this.inputStep >= 0 || this.activeAnim || this.pending.length > 0 || this.cancelledFlag) {
         this.cancel();
       }
       this.inputStep = 0;
       this.inputStepStartedAt = time;
+      if (playingQuick || time < readyAt) {
+        this.activeAnim = playingQuick;
+        this.readyAt = readyAt;
+        this.pending = [0];
+        return { result: 'queued', startedStep: null };
+      }
       this.startAnimation(0, time);
       return { result: 'started', startedStep: 0 };
     }
@@ -155,7 +178,7 @@ export class ComboChain {
 
     this.inputStep = nextIndex;
     this.inputStepStartedAt = time;
-    if (!this.activeAnim) {
+    if (!this.activeAnim && this.pending.length === 0) {
       this.startAnimation(nextIndex, time);
       return { result: 'advanced', startedStep: nextIndex };
     }
@@ -165,10 +188,10 @@ export class ComboChain {
   }
 
   /**
-   * Advance animations to `time`: finish every animation whose end time has
-   * passed (reporting its hit), start queued attacks immediately after the
-   * previous animation's end, and end the chain once all animations are done
-   * and the latest window is closed.
+   * Advance animations to `time`: report the hit of every animation that has
+   * reached its impact, start queued attacks immediately after the previous
+   * animation's end, and end the chain once all animations are done and the
+   * latest window is closed.
    */
   update(time: number): ComboUpdate {
     this.now = time;
@@ -179,10 +202,23 @@ export class ComboChain {
       return { hitSteps, startedSteps, ended: false };
     }
 
-    while (this.activeAnim && time >= this.activeAnim.endsAt) {
-      const finished = this.activeAnim;
-      hitSteps.push(finished.step);
-      const base = finished.endsAt;
+    // A quick attack that waited out a move cancel.
+    if (!this.activeAnim && time >= this.readyAt) {
+      const waiting = this.pending.shift();
+      if (waiting !== undefined) {
+        this.startAnimation(waiting, this.readyAt);
+        startedSteps.push(waiting);
+      }
+    }
+
+    while (this.activeAnim) {
+      const current = this.activeAnim;
+      if (!current.landed && time >= current.hitsAt) {
+        current.landed = true;
+        hitSteps.push(current.step);
+      }
+      if (time < current.endsAt) break;
+      const base = current.endsAt;
       const next = this.pending.shift();
       if (next === undefined) {
         this.activeAnim = null;
@@ -224,6 +260,18 @@ export class ComboChain {
     this.activeAnim = null;
     this.pending = [];
     this.cancelledFlag = false;
+    this.readyAt = 0;
+  }
+
+  /**
+   * Cancel the attack and the chain so the hero can move. A cancelled quick
+   * attack keeps its rhythm: the next one starts no earlier than this one would
+   * have ended, so cancelling frees movement without speeding up attacks.
+   */
+  cancelToMove(): void {
+    const readyAt = this.activeAnim?.step === 0 ? this.activeAnim.endsAt : 0;
+    this.cancel();
+    this.readyAt = readyAt;
   }
 
   private isWindowOpen(time: number): boolean {
@@ -238,6 +286,11 @@ export class ComboChain {
   private startAnimation(stepIndex: number, time: number): void {
     const step = this.steps[stepIndex];
     if (!step) return;
-    this.activeAnim = { step: stepIndex, endsAt: time + step.animationMs };
+    this.activeAnim = {
+      step: stepIndex,
+      hitsAt: time + step.hitMs,
+      landed: false,
+      endsAt: time + step.animationMs,
+    };
   }
 }

@@ -55,11 +55,6 @@
       "y": 14
     },
     {
-      "type": "enemy.rat",
-      "x": 77,
-      "y": 14
-    },
-    {
       "type": "platform.moving",
       "x": 52,
       "y": 13,

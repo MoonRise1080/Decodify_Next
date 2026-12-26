@@ -34,11 +34,6 @@
   ],
   "objects": [
     {
-      "type": "enemy.mimic",
-      "x": 20,
-      "y": 14
-    },
-    {
       "type": "enemy.rat",
       "x": 33,
       "y": 14
@@ -57,16 +52,6 @@
       "type": "enemy.bat",
       "x": 64,
       "y": 8
-    },
-    {
-      "type": "enemy.rat",
-      "x": 72,
-      "y": 14
-    },
-    {
-      "type": "enemy.mimic",
-      "x": 76,
-      "y": 14
     },
     {
       "type": "platform.moving",

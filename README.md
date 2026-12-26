@@ -33,9 +33,8 @@ Open the printed URL and press **Enter** to start in the village. On Windows Pow
 | Combo 2 | `S` during the 0.5–0.9s window after `A` |
 | Combo 3 | `D` during the 0.9–1.5s window after `S` |
 | Dash-dodge (brief invincibility) | `Shift` or `K` |
-| Stomp | Land on an enemy from above |
 
-Each attack plays its animation, and its hit lands only when that animation finishes. Combo windows are fixed timelines measured from the key press that started the step, independent of the animation timing. Pressing the expected next key inside its window queues that attack behind the currently playing animation: queued attacks play in order and each lands its hit when its own animation finishes. Pressing `A`, `S` or `D` anywhere outside its combo window cancels further chaining for that chain — the last valid combo and any already-queued attacks still play out in full and land their hits. Direction keys do not affect the combo. While a combo window is open you can move and jump, but at **75% move speed and 75% jump power**. `Space` (quick attack) always works: pressing it breaks any active chain/window, clears queued attacks and starts a fresh quick attack. Taking a hit breaks the chain, cancels queued attacks and costs HP.
+Each attack plays its animation, and its hit lands once, on the frame where the weapon connects (about 0.16s after `Space` starts, 0.42s for `A`, 0.4s for `S`, 0.75s for `D`). Combo windows are fixed timelines measured from the key press that started the step, independent of the animation timing. Pressing the expected next key inside its window queues that attack behind the currently playing animation: queued attacks play in order and each lands its own hit. Pressing `A`, `S` or `D` anywhere outside its combo window cancels further chaining for that chain — the last valid combo and any already-queued attacks still play out in full and land their hits. Outside a combo window, a new press of an arrow or jump key cancels the attack and the combo so you can move; a hit that has not landed yet is lost, and the next quick attack waits until the cancelled one would have ended. Keys you were already holding do not cancel. While a combo window is open you can move and jump, but at **75% move speed and 75% jump power**. `Space` (quick attack) always works and begins a fresh chain: it interrupts `A`, `S` and `D` and clears queued attacks. Pressed during a quick attack, it queues one more quick attack instead of restarting the swing. Taking a hit or dodging breaks the chain, cancels any hit that has not landed yet and clears queued attacks.
 
 ### World, menus and audio
 
@@ -45,9 +44,10 @@ Each attack plays its animation, and its hit lands only when that animation fini
 | Buy in a shop: normal boost / double boost | `1` / `2` |
 | Leave a shop | `Esc` or `F` |
 | Pause / resume | `Esc` or `P` |
+| Return to the village (while paused in a level) | `F` |
 | Quit to Level Select (while paused) | `Q` |
 | Mute / unmute (remembered) | `M` |
-| Start a new run (Title) | `Enter` |
+| Start a new run (Title) | `Enter` or `Space` |
 | Open Level Select (Title) | `L` |
 
 ### Judge and developer shortcuts
@@ -69,23 +69,24 @@ To test any world in seconds: **Title → `L` → `U` → pick a card**.
 | # | Level (id) | Setting and mechanic | Enemies | Boss | Caged villager |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued |
-| I | The Drowned Ghat (`ghat`) | River banks; cursed water pits burn on touch; moving raft | Slime, Rat | **Eldest Son, the Drowned** (giant slime: leaps and slams) | Bhola → Speed stall |
-| II | The Pale Grove (`grove`) | Light forest; springs to the canopy, spike pits, moving platform | Rat, Bat | **Middle Son, the Hollow** (giant rat: telegraphed charges) | Kamini → Damage forge |
-| III | The Black Thicket (`thicket`) | Deep forest in darkness: you only see a circle of light around the hero; thorn pits | Bat, Slime, Rat, Mimic | **Youngest Son, the Thorned** (giant bat: hovers, then dives) | Dadu → Health hut |
-| IV | Haradhon's Keep (`keep`) | Castle; spike pits, moving platforms, chests that bite | Mimic, Rat, Bat | **Haradhon, Vessel of the Curse** (alternates leaps and charges; summons bats below half HP) | none: ending scene |
+| I | The Drowned Ghat (`ghat`) | River banks; cursed water pits burn on touch; moving raft | Slime, Rat | **Youngest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
+| II | The Pale Grove (`grove`) | Light forest; springs to the canopy, spike pits, moving platform | Rat, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge |
+| III | The Black Thicket (`thicket`) | Deep forest in darkness: you only see a circle of light around the hero; thorn pits | Bat, Slime, Rat, Mimic | **Eldest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut |
+| IV | Haradhon's Keep (`keep`) | Castle; spike pits, moving platforms, chests that bite | Mimic, Rat, Bat | **Haradhon, Vessel of the Curse** (crowned king: three-swing combos, and his sons' leap and charge; calls their shadows, then strikes from the dark) | none: ending scene |
 
 The two starter levels were replaced by these five.
 
 ### Custom mechanics and entities
 
 - **Roguelike run.** Every run starts in the village. Only Portal I is open at first; each cleared world opens the next portal.
-- **Death rule.** At 0 HP the hero dies and wakes in the village. **All portals except I seal again, every ability drops back to level 1, the shops close, gems are lost, and only 10% of your coins are kept.**
+- **Death rule.** At 0 HP the hero dies and wakes in the village. **Gems are lost and only 10% of your coins are kept.** Your ability levels, open shops and open portals stay until you start a new run.
 - **Boss → cage → rescue.** Each son keeps a villager in a cage. When the boss falls, the cage opens; touch the villager to free them and finish the world.
+- **Return visits.** In a world you already cleared, the son's **shadow** waits: black with red eyes, twice his health, 25% faster, and he drops a gem each time. The fight is optional: a portal at the far end takes you back to the village (`F`). A shadow's health also grows with your damage upgrades, at half the rate.
 - **Powers on rescue.** World I grants **Speed**, World II grants **Damage**, and World III grants a big **Max HP** boost (+3 levels).
 - **Shops.** A rescued villager reopens their shop in the village, with a trader at the counter.
   - Coins buy a **normal boost** (+1 level; price = 8 × current level).
   - A gem buys a **double boost** (+2 levels).
-  - Each world hides one gem, and every son drops one.
+  - Each world hides one gem, and every son and every shadow drops one.
 - **Abilities** (up to level 8):
   - Speed: +10% run speed per level.
   - Damage: +0.5 attack damage per level.
@@ -94,9 +95,24 @@ The two starter levels were replaced by these five.
 - **Enemies with health.** Every enemy has HP, flashes and is knocked back when hit, and drops coins.
   - **Slime:** hops over gaps.
   - **Rat:** charges when it sees you.
-  - **Bat:** swoops, then returns to its roost.
+  - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost. In the Thicket it comes out of the dark, swoops through you once and is gone.
   - **Mimic:** sleeps as a chest until you come close.
-- **Bosses.** Each boss wakes when you enter its arena and says its line. A boss HP bar appears, and the boss attacks faster below half HP.
+- **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he speaks, and his HP bar appears.
+  - **They know how often you died.** The Youngest mocks you for every death so far, the Middle Son and the Eldest for each time their younger brothers killed you. Haradhon quietly counts how often you could have spared his sons, and came back instead. The lines change as the number grows, and when you return to the same boss.
+  - **Warning:** before every attack he holds his wind-up under a red mark, and a red glow on the ground shows exactly where the attack will land. An attack that sends ghosts along the ground has a violet ghost mark instead, and violet arrows show where they will run.
+  - **Your answer:** step out of the glow or dodge, and jump over a charge or a ghost. A boss who charges into a wall is stunned.
+  - **Opening:** after each attack he stands still long enough for a combo.
+  - **Your hits** stun him for a moment and push him back. That delays his attack. But if your combo catches him while the red area of a swing shows, it breaks the attack:
+    - `Space` → `A` cancels the swing and the rest of his combo. After that he leaps, dives or charges before he swings again.
+    - `Space` → `A` → `S` stuns him in place for 0.5s.
+    - `Space` → `A` → `S` → `D` throws him back. If you press `D` in time, he reels until it lands.
+    - At any other time the combo only does its damage. Nothing stops a leap, dive or charge once it has begun, or cancels Haradhon's blows from the dark.
+  - **Below half HP** each gets a new move: the Youngest's cut sends a ghost along the ground, the Middle Son charges twice, the Eldest slams his staff for a ghost each way, and Haradhon charges twice.
+- **Haradhon's last stand.** His health grows with your damage upgrades, at half the rate. At 75, 50, 25 and 10% of it something new happens, and no blow can skip it.
+  - **At 75, 50 and 25%** he rises out of reach, see-through, and calls the shadow of a son: the Youngest, then the Middle Son, then the Eldest, each as strong as the first time you met, with a little more health if you bought damage. Meanwhile his own HP bar waits at the top of the screen. Beat it and Haradhon comes back down, open for a moment. After the second shadow he puts out the light at once and strikes from the dark, once, and from then on he also calls bats.
+  - **After the third shadow** he puts out the light again from time to time.
+  - **In the dark** you only see a small circle around the hero, and Haradhon is gone until his mark shows where he will strike. It is quick and there is no glow: dodge. Then the light returns.
+  - **At 10%** he strikes from the dark three times in a row.
 - **New hazards.** Two new tile kinds, `water` and `thorns`. Hazards and pits cost 1 HP and put you back on the last safe ground.
 - **HUD.** Hearts, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero.
 - **Audio.** Village, boss and final-boss music; sound effects for attacks, jumps, coins, portals and menus; mute with `M`.
@@ -106,15 +122,17 @@ The two starter levels were replaced by these five.
 | Area | Files |
 | :--- | :--- |
 | Run state, abilities, death rule, judge mode | `src/systems/RunState.ts`, `src/config/run.ts` |
+| Return visits to cleared levels | `src/systems/Revisit.ts` |
 | Hero and combo | `src/entities/Hero.ts`, `src/content/player.ts` |
-| Enemies and bosses | `src/entities/enemies/Creatures.ts`, `src/entities/bosses/Boss.ts`, `src/entities/Enemy.ts` |
+| Enemies | `src/entities/Enemy.ts`, `src/entities/enemies/Creatures.ts` |
+| Bosses | `src/content/bosses.ts` (art, numbers, moves), `src/systems/BossBrain.ts` (timing), `src/systems/BossPhases.ts` (the parts of Haradhon's fight), `src/systems/BossLines.ts` (what they say about your deaths), `src/entities/bosses/` (movement, hits, hit zones, shockwaves), `src/systems/Arena.ts` |
 | Villagers, gems, portals | `src/entities/Captive.ts`, `src/entities/Gem.ts`, `src/entities/Portal.ts` |
 | Hub shops and shop screen | `src/systems/HubShops.ts`, `src/scenes/ShopScene.ts` |
 | Darkness, audio, sprite strips | `src/systems/Darkness.ts`, `src/core/audio.ts`, `src/core/creatures.ts` |
 | Levels | `src/levels/{hub,ghat,grove,thicket,keep}/*.json` |
 | Story text | `src/content/story.ts` |
 | Ending | `src/scenes/EndingScene.ts` |
-| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/e2e/smoke.spec.ts` |
+| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts`, `tests/unit/bossLines.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases, lines and art), `tests/e2e/smoke.spec.ts` |
 
 ## AI features and offline behaviour
 
@@ -125,11 +143,12 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | Asset | Source | Licence |
 | :--- | :--- | :--- |
 | Hero: fire knight | *Elementals: Fire Knight* (free version 1.1), itch.io | Free pack licence; repacked into one sheet |
-| Enemies and boss bodies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
+| Enemies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
+| Bosses: Youngest, Middle and Eldest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2*, and the shadows are recoloured from the same sheets | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
-| Village hub art | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image | Use in games allowed; redistributing the raw files is not, so only the composed image ships |
+| Village hub art, and the ground of the levels | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tile is cut from that image | Use in games allowed; redistributing the raw files is not, so only the composed image and that cut ship |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |
-| Tiles, coins, gem, hazards, level backgrounds | Drawn in code at runtime | Part of this project |
+| Coins, gem, hazards, moving platforms, level backgrounds | Drawn in code at runtime | Part of this project |
 
 ## Hackathon rules and judging
 

@@ -3,6 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { ABILITY_MAX, SHOP_PRICE, type AbilityId } from '@/config/run';
 import { bus } from '@/core/EventBus';
 import { STORY } from '@/content/story';
+import { input } from '@/systems/InputManager';
 import { run } from '@/systems/RunState';
 
 const LABEL: Record<AbilityId, string> = { speed: 'Speed', damage: 'Damage', health: 'Max HP' };
@@ -51,7 +52,12 @@ export class ShopScene extends Phaser.Scene {
     const kb = this.input.keyboard;
     kb?.on('keydown-ONE', () => this.buy(false));
     kb?.on('keydown-TWO', () => this.buy(true));
-    for (const key of ['ESC', 'F', 'P']) kb?.on(`keydown-${key}`, () => this.close());
+    for (const key of ['ESC', 'P']) kb?.on(`keydown-${key}`, () => this.close());
+  }
+
+  /** F comes from InputManager: it prevents the key's default, so Phaser never sees `keydown-F`. */
+  override update(): void {
+    if (input.consumeInteract()) this.close();
   }
 
   private refresh(): void {
@@ -80,6 +86,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private close(): void {
+    input.clearTransient(); // keys pressed in the shop must not act now
     this.scene.stop();
     this.scene.resume(SCENES.GAME);
   }

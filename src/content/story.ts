@@ -13,9 +13,9 @@ export const STORY = {
   },
 
   levels: {
-    water: { name: 'The Drowned Ghat', boss: 'Eldest Son, the Drowned' },
+    water: { name: 'The Drowned Ghat', boss: 'Youngest Son, the Drowned' },
     grove: { name: 'The Pale Grove', boss: 'Middle Son, the Hollow' },
-    thicket: { name: 'The Black Thicket', boss: 'Youngest Son, the Thorned' },
+    thicket: { name: 'The Black Thicket', boss: 'Eldest Son, the Thorned' },
     castle: { name: "Haradhon's Keep", boss: 'Haradhon, Vessel of the Curse' },
   },
 
@@ -40,25 +40,153 @@ export const STORY = {
     health: { title: 'Dadu’s Hut', blurb: 'Health, healing and the bow.' },
   },
 
+  /**
+   * `opens` is what a boss says when his fight begins. Each one counts something else: the
+   * Youngest every death of the hero, the Middle Son the deaths to the Youngest, the Eldest the
+   * deaths to both his brothers, and Haradhon the deaths to all his sons, because the hero could
+   * have spared them each time and came back. (Who counts what: systems/BossLines.ts.)
+   *
+   * He uses the last group whose `from` that number has reached. Each time the hero comes back to
+   * him he says the next line of the group, and after the last one he starts over. In a line {n}
+   * becomes "three" and {times} "once", "twice" or "three times"; {N} and {Times} do the same
+   * with a capital letter. Keep a line under 100 characters, or it is gone before it is read.
+   */
   bosses: {
     son1: {
-      intro: ['Father… the water is so cold.', 'STAY BACK. The river keeps what it takes.'],
-      freed: 'The demon leaves the eldest son. He breathes again.',
+      opens: [
+        { from: 0, lines: ['Father… the water is so cold. STAY BACK. The river keeps what it takes.'] },
+        {
+          from: 1,
+          lines: ['You died once already, little hero? The river has not even started with you.'],
+        },
+        {
+          from: 2,
+          lines: [
+            '{Times} the grave spat you out. Do you taste that bad?',
+            'You died {times} to get here. I would have stayed in bed.',
+          ],
+        },
+        {
+          from: 4,
+          lines: [
+            'I died once, and they call me cursed. You died {times}. What do they call you?',
+            '{Times}, hero. I am the youngest, and even I would have stopped by now.',
+          ],
+        },
+        {
+          from: 8,
+          lines: ['{N} deaths! The river is full of you. Where do I even put the next one?'],
+        },
+      ],
+      freed: 'The demon leaves the youngest son. He breathes again.',
     },
     son2: {
-      intro: ['Brother? No…', 'The grove is hollow, and so am I.'],
+      opens: [
+        {
+          from: 0,
+          lines: [
+            'Brother? No… The grove is hollow, and so am I.',
+            'The little one never touched you? He was always too gentle. I am not.',
+          ],
+        },
+        {
+          from: 1,
+          lines: [
+            'My little brother cannot even swim, and he still killed you once.',
+            'Once to the little one, and now to me. Our eldest is waiting for his turn.',
+          ],
+        },
+        {
+          from: 2,
+          lines: [
+            '{Times} you fell to the little one. He used to cry over a scratched knee.',
+            'The little one killed you {times}. Shall I close my eyes, to make it fair?',
+          ],
+        },
+        {
+          from: 4,
+          lines: [
+            '{Times} you lost to a child. I am almost ashamed to draw my sword.',
+            'My little brother killed you {times}, and he is the weak one. Do you need a map home?',
+          ],
+        },
+      ],
       freed: 'The middle son wakes beneath the pale trees.',
     },
     son3: {
-      intro: ['I was the youngest.', 'The thorns grew where my heart was.'],
-      freed: 'The thorns wither. The youngest son is free.',
+      opens: [
+        {
+          from: 0,
+          lines: [
+            'I was the eldest. The thorns grew where my heart was.',
+            'My brothers could not kill you. I had to do it myself. As always.',
+          ],
+        },
+        {
+          from: 1,
+          lines: ['One of my brothers killed you once. He will never stop talking about it.'],
+        },
+        {
+          from: 2,
+          lines: [
+            'My little brothers killed you {times}. I had to tie their boots for them.',
+            '{Times} you fell to my brothers. And they were the easy ones.',
+          ],
+        },
+        {
+          from: 5,
+          lines: [
+            '{Times} you died to my brothers. I taught them all they know. Not all I know.',
+            '{Times}! My brothers must be tired of killing you. Let me take over.',
+          ],
+        },
+      ],
+      freed: 'The thorns wither. The eldest son is free.',
     },
     haradhon: {
-      intro: ['Ten sons. Ten graves.', 'You cannot break what I have become.'],
+      opens: [
+        { from: 0, lines: ['Ten sons. Ten graves. You cannot break what I have become.'] },
+        {
+          from: 1,
+          lines: ['Once, you could have stayed home and spared my son. Why did you come back?'],
+        },
+        {
+          from: 2,
+          lines: [
+            '{Times} you could have spared my children. {Times} you chose to come back.',
+            'I counted the times you could have turned around. {N}. You never did.',
+          ],
+        },
+        {
+          from: 5,
+          lines: [
+            '{Times} they laid you to rest, {times} you rose to hurt them. Which of us is cursed?',
+            '{Times} you could have left my sons in peace. Would I have done it, in your place?',
+          ],
+        },
+      ],
+      /** He calls the shadow of a son. */
+      calls: {
+        son1: 'Little one… forgive me.',
+        son2: 'My second. The grove has no peace for you either.',
+        son3: 'Eldest. Stand between us once more.',
+      },
+      bats: 'Rise, my lost sons!',
+      /** The first time he puts out the light. */
+      dark: 'You should not have to see this.',
       freed: 'The curse shatters. Haradhon weeps, and the village wakes.',
     },
   },
 
-  death: 'The curse takes your gear. Only a tithe of gold reaches the bank.',
+  /** The shadow a son leaves in his cleared level. */
+  shadow: {
+    name: (boss: string) => `Shadow of the ${boss.split(',')[0]}`, // without his epithet
+    wakes: 'What the curse left behind opens its eyes.',
+    beaten: 'The shadow fades, and leaves a gem.',
+  },
+
+  death: 'The curse drags you home. Only a tithe of gold survives.',
+  /** Hint when entering a level that is already cleared. */
+  revisit: 'The curse left a shadow behind. Beat it for a gem, or take the portal home at the far end.',
   ending: ['The curse is broken.', 'Haradhon and his three sons walk home together.'],
 } as const;

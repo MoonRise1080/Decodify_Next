@@ -1,22 +1,46 @@
 import { registerEntity } from '@/core/Registry';
 import type { AbilityId } from '@/config/run';
-import { Boss, type BossId } from '@/entities/bosses/Boss';
+import { BOSSES, type BossId } from '@/content/bosses';
+import { Boss } from '@/entities/bosses/Boss';
+import { Haradhon } from '@/entities/bosses/Haradhon';
 import { Captive } from '@/entities/Captive';
-import { Bat, Mimic, Rat, Slime } from '@/entities/enemies/Creatures';
+import { Bat, Mimic, PassingBat, Rat, Slime } from '@/entities/enemies/Creatures';
 import { Gem } from '@/entities/Gem';
+import { Portal } from '@/entities/Portal';
+import { getLevel } from '@/levels/worlds';
+import { STORY } from '@/content/story';
 
-/** Level content: creatures, bosses, captives and gems. */
+/** Level content: creatures, bosses, captives, gems and the way home. */
 
 registerEntity('enemy.slime', (scene, spec) => new Slime(scene, spec.x, spec.y));
 registerEntity('enemy.rat', (scene, spec) => new Rat(scene, spec.x, spec.y));
-registerEntity('enemy.bat', (scene, spec) => new Bat(scene, spec.x, spec.y));
+// `{ "type": "enemy.bat", "once": true }`: it swoops a single time and is gone.
+registerEntity('enemy.bat', (scene, spec) =>
+  spec.once ? new PassingBat(scene, spec.x, spec.y) : new Bat(scene, spec.x, spec.y),
+);
 registerEntity('enemy.mimic', (scene, spec) => new Mimic(scene, spec.x, spec.y));
 
 registerEntity('gem', (scene, spec) => new Gem(scene, spec.x, spec.y));
 
-for (const id of ['son1', 'son2', 'son3', 'haradhon'] as BossId[]) {
-  registerEntity(`boss.${id}`, (scene, spec) => new Boss(scene, spec.x, spec.y, id));
+for (const id of Object.keys(BOSSES) as BossId[]) {
+  registerEntity(`boss.${id}`, (scene, spec) =>
+    id === 'haradhon'
+      ? new Haradhon(scene, spec.x, spec.y)
+      : new Boss(scene, spec.x, spec.y, id, spec.shadow ? 'shadow' : 'boss'),
+  );
 }
+
+// Way back to the village from a cleared level (placed by systems/Revisit).
+registerEntity(
+  'portal.return',
+  (scene, spec) =>
+    new Portal(scene, spec.x, spec.y, {
+      level: 'hub',
+      name: STORY.hub.name,
+      locked: false,
+      peek: getLevel('hub'),
+    }),
+);
 
 // `{ "type": "captive", "shop": "speed" | "damage" | "health" }`
 registerEntity('captive', (scene, spec) => {
