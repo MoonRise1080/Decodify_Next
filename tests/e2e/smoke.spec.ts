@@ -521,7 +521,10 @@ test.describe('bosses, bats and spikes', () => {
       const bat = enemies.find((enemy: any) => enemy.texture.key === 'enemy-bat');
       for (const enemy of enemies) if (enemy !== bat) enemy.destroy();
       const { body } = scene.player;
-      body.reset(bat.x + 200, 480 - (body.bottom - scene.player.y) - 1);
+      // On the ground where the stage begins.
+      const { map, playerStart } = scene.levelDef;
+      const floor = map.findIndex((row: string) => row[playerStart.x] === '#') * 32;
+      body.reset(bat.x + 200, floor - (body.bottom - scene.player.y) - 1);
       const swoop = { from: bat.x, to: 0, hurt: 0 };
       scene.damagePlayer = () => swoop.hurt++;
       scene.events.on('update', () => bat.active && (swoop.to = bat.x));
