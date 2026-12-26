@@ -54,16 +54,6 @@
       "y": 8
     },
     {
-      "type": "enemy.rat",
-      "x": 72,
-      "y": 14
-    },
-    {
-      "type": "enemy.mimic",
-      "x": 76,
-      "y": 14
-    },
-    {
       "type": "platform.moving",
       "x": 40,
       "y": 13,

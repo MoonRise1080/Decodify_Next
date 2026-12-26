@@ -324,7 +324,8 @@ test.describe('bosses and bats', () => {
     const [space, a, s, d] = blows;
     expect(space).toMatchObject({ swinging: true, mark: true });
     expect(a).toMatchObject({ swinging: false, mark: false });
-    expect(s.stun).toBeGreaterThan(1000);
+    expect(s.stun).toBeGreaterThan(400);
+    expect(s.stun).toBeLessThanOrEqual(500);
     expect(Math.abs(d.x - s.x)).toBeLessThan(15); // D has already begun to throw him back
     expect(x - s.x).toBeGreaterThan(100);
     expect(swung).toBe(false);
@@ -446,7 +447,7 @@ test.describe('bosses and bats', () => {
       alone,
     ]);
     expect(fight.lowest, 'above a jump with the highest blow').toBeGreaterThan(211);
-    expect(fight.strikes).toBe(3);
+    expect(fight.strikes, 'one after the second son, three at the end').toBe(4);
     expect(fight.hurt).toBeGreaterThan(0);
     expect(fight.lit).toBe(true);
     expect(errors, errors.join('\n')).toEqual([]);

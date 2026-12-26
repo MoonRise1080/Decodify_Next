@@ -34,11 +34,11 @@ const GUARD_GAP = 100;
 /** A hit stuns him for `stun` ms and pushes him `push` px away from the hero. */
 const HIT = { stun: 250, push: 16 };
 /**
- * S and D do more in a combo that broke his attack (BossBrain.cancel): S holds him in place until
- * D lands, 1.0 s later if it is pressed in time, and D throws him back. By place in the combo.
+ * S and D do more in a combo that broke his attack (BossBrain.cancel): S stuns him in place, and
+ * D throws him back. By place in the combo.
  */
 const BREAKING: Record<number, typeof HIT> = {
-  2: { stun: 1200, push: 0 },
+  2: { stun: 500, push: 0 },
   3: { stun: 500, push: 150 },
 };
 /** Space never pushes him farther than this, px, or A, which reaches 73 px, would miss after it. */
@@ -217,10 +217,7 @@ export class Boss extends Enemy {
       return;
     }
     const wasStunned = this.brain.stunned;
-    // Once Space has hit, he reels until A lands, or his swing would nearly always come first.
-    const { player } = this.game;
-    if (player instanceof Hero && player.followsUpOn(this) && this.canCancel)
-      this.brain.stun(ms + 1);
+    if (this.caught) this.brain.stun(ms + 1);
     for (const step of this.brain.update(ms, this.sense())) this.begin(step);
     this.untouchable = this.brain.untouchable;
     if (this.brain.stunned) {
@@ -538,6 +535,20 @@ export class Boss extends Enemy {
   /** A, S and D cancel only what the red area warns of: swings, never from the dark. */
   private get canCancel(): boolean {
     return this.zoneShown && this.brain.swinging;
+  }
+
+  /**
+   * The hero's next blow is on its way, and he reels until it lands. A lands 0.7 s after Space, and
+   * D 1.0 s after S: without this his swing would nearly always come before A, and D would always
+   * miss him.
+   */
+  private get caught(): boolean {
+    const { player } = this.game;
+    if (!(player instanceof Hero)) return false;
+    return (
+      (this.canCancel && player.followsUpOn(this, 1)) ||
+      (this.broken && player.followsUpOn(this, 3))
+    );
   }
 
   /** Shows where the attack he warns of, or is making, will land. */

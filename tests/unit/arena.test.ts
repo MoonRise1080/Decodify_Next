@@ -53,6 +53,15 @@ describe('findArena', () => {
     expect(arena.right - arena.left).toBe(T);
   });
 
+  it.each(LEVELS.map((def) => [def.id, def] as const))('leaves the %s boss alone', (_id, def) => {
+    const objects = def.objects!;
+    const boss = objects.find((o) => o.type.startsWith('boss.'))!;
+    const arena = findArena(solidIn(def.map, def.legend), at(boss.x), at(boss.y), 64);
+    const enemies = objects.filter((o) => o.type.startsWith('enemy.'));
+    expect(enemies.length).toBeGreaterThan(0);
+    expect(enemies.filter(({ x }) => at(x) > arena.left && at(x) < arena.right)).toEqual([]);
+  });
+
   it.each(LEVELS.map((def) => [def.id, def] as const))('gives the %s boss room', (_id, def) => {
     const boss = def.objects!.find((o) => o.type.startsWith('boss.'))!;
     const solid = solidIn(def.map, def.legend);

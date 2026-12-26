@@ -104,13 +104,14 @@ The two starter levels were replaced by these five.
   - **Opening:** after each attack he stands still long enough for a combo.
   - **Your hits** stun him for a moment and push him back. That delays his attack. But if your combo catches him while the red area of a swing shows, it breaks the attack:
     - `Space` → `A` cancels the swing and the rest of his combo. After that he leaps, dives or charges before he swings again.
-    - `Space` → `A` → `S` stuns him in place for 1.2s, long enough for `D`.
-    - `Space` → `A` → `S` → `D` throws him back.
+    - `Space` → `A` → `S` stuns him in place for 0.5s.
+    - `Space` → `A` → `S` → `D` throws him back. If you press `D` in time, he reels until it lands.
     - At any other time the combo only does its damage. Nothing stops a leap, dive or charge once it has begun, or cancels Haradhon's blows from the dark.
   - **Below half HP** each gets a new move: the Youngest's cut sends a ghost along the ground, the Middle Son charges twice, the Eldest slams his staff for a ghost each way, and Haradhon charges twice.
 - **Haradhon's last stand.** His health grows with your damage upgrades, at half the rate. At 75, 50, 25 and 10% of it something new happens, and no blow can skip it.
-  - **At 75, 50 and 25%** he rises out of reach, see-through, and calls the shadow of a son: the Youngest, then the Middle Son, then the Eldest, each as strong as the first time you met, with a little more health if you bought damage. Meanwhile his own HP bar waits at the top of the screen. Beat it and Haradhon comes back down, open for a moment. After the second shadow he also calls bats.
-  - **After the third shadow** he puts out the light from time to time. You only see a small circle around the hero, and Haradhon is gone until his mark shows where he will strike. It is quick and there is no glow: dodge. Then the light returns.
+  - **At 75, 50 and 25%** he rises out of reach, see-through, and calls the shadow of a son: the Youngest, then the Middle Son, then the Eldest, each as strong as the first time you met, with a little more health if you bought damage. Meanwhile his own HP bar waits at the top of the screen. Beat it and Haradhon comes back down, open for a moment. After the second shadow he puts out the light at once and strikes from the dark, once, and from then on he also calls bats.
+  - **After the third shadow** he puts out the light again from time to time.
+  - **In the dark** you only see a small circle around the hero, and Haradhon is gone until his mark shows where he will strike. It is quick and there is no glow: dodge. Then the light returns.
   - **At 10%** he strikes from the dark three times in a row.
 - **New hazards.** Two new tile kinds, `water` and `thorns`. Hazards and pits cost 1 HP and put you back on the last safe ground.
 - **HUD.** Hearts, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero.

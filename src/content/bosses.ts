@@ -141,15 +141,14 @@ const back = (see: BossSense, pose: BossAnim): BossStep[] =>
 const rest = (ms: number): BossStep => ({ do: 'rest', ms });
 const stalk = (ms: number): BossStep => ({ do: 'stalk', ms });
 const reel: BossStep = { do: 'reel', ms: 250 };
-/** Haradhon leaves the fight to the shadow of a son, and comes back when it is beaten. */
-const callSon = (son: ShadowId): BossStep[] => [
+/** Haradhon leaves the fight to the shadow of a son. When it is beaten he comes back, and does `then`. */
+const callSon = (son: ShadowId, then = [rest(1300), stalk(600)]): BossStep[] => [
   reel,
   { do: 'rise', ms: 900 },
   { do: 'call', son, ms: 900 },
   { do: 'watch' },
   { do: 'land' },
-  rest(1300),
-  stalk(600),
+  ...then,
 ];
 /**
  * Haradhon puts out the light and vanishes. Each attack comes from right beside the hero, on
@@ -368,7 +367,8 @@ export const BOSSES: Record<BossId, BossDef> = {
   /**
    * Haradhon: a three-swing combo up close, and between combos his sons' leap and charge in turns.
    * Wounded, he charges twice. At each mark of his health he calls a son's shadow, and after the
-   * last one he attacks from the dark. He calls bats only between the second and the third.
+   * last one he attacks from the dark. He calls bats only between the second and the third,
+   * and right after the second he strikes from the dark once.
    */
   haradhon: {
     name: STORY.levels.castle.boss,
@@ -424,7 +424,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     },
     phases: [
       { at: 0.75, answer: callSon('son1') },
-      { at: 0.5, answer: callSon('son2'), bats: 2 },
+      { at: 0.5, answer: callSon('son2', fromTheDark(ONE_FROM_THE_DARK)), bats: 2 },
       { at: 0.25, answer: callSon('son3'), blind: ONE_FROM_THE_DARK },
       { at: 0.1, answer: [reel, ...fromTheDark(THREE_FROM_THE_DARK)], blind: THREE_FROM_THE_DARK },
     ],

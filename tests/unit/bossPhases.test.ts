@@ -69,8 +69,18 @@ describe('the phases of Haradhon', () => {
     }
   });
 
-  it('bring attacks from the dark only in the last quarter, and three in a row at the end', () => {
+  it('bring attacks from the dark again and again only in the last quarter, three in a row at the end', () => {
     expect(PHASES.map(({ blind }) => blind?.length ?? 0)).toEqual([0, 0, 1, 3]);
+  });
+
+  it('bring one attack from the dark as soon as the second son is beaten', () => {
+    const inTheDark = PHASES.map(
+      ({ answer }) => answer.filter((step) => step.do === 'swing').length,
+    );
+    expect(inTheDark).toEqual([0, 1, 0, 3]);
+    const steps = PHASES[1]!.answer.map((step) => step.do);
+    const back = ['watch', 'land', 'dark', 'lurk', 'warn', 'swing', 'light', 'rest'];
+    expect(steps.slice(steps.indexOf('watch'), steps.indexOf('rest') + 1)).toEqual(back);
   });
 
   it('bring bats only between the second and the third son, never in the dark', () => {

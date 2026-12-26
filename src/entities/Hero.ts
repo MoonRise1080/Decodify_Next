@@ -50,8 +50,8 @@ export class Hero extends Player {
   private dodgeReadyAt = 0;
   private nextGhostAt = 0;
 
-  /** Who the latest quick attack hit. */
-  private readonly quickHits = new Set<Enemy>();
+  /** Who the latest attack of this combo hit. */
+  private readonly lastHits = new Set<Enemy>();
 
   /** Last hit area, in world px (for debugging and tests). */
   lastHitbox?: Phaser.Geom.Rectangle;
@@ -87,9 +87,12 @@ export class Hero extends Player {
     return this.steps[this.comboChain.playingStep]?.name ?? null;
   }
 
-  /** The quick attack hit `enemy`, and A is on its way: queued behind it or swinging. */
-  followsUpOn(enemy: Enemy): boolean {
-    return this.quickHits.has(enemy) && this.comboChain.isComing(1);
+  /**
+   * The attack before `combo` (1, 2 and 3 for A, S and D) hit `enemy`, and `combo` is on its way:
+   * queued behind it or swinging.
+   */
+  followsUpOn(enemy: Enemy, combo: number): boolean {
+    return this.lastHits.has(enemy) && this.comboChain.isComing(combo);
   }
 
   private get steps(): ComboStep[] {
@@ -234,7 +237,7 @@ export class Hero extends Player {
     const step = this.steps[index];
     if (!step) return;
 
-    if (index === 0) this.quickHits.clear();
+    if (index === 0) this.lastHits.clear();
     // Play the full swing+recover clip at its original frame rate.
     this.play({ key: comboAnimKey(index, 'full'), frameRate: step.frameRate });
     playSfx(this.scene, 'sfx-attack', 0.45);
@@ -258,6 +261,7 @@ export class Hero extends Player {
     const left = facing > 0 ? cx - back : cx - reach;
     const area = new Phaser.Geom.Rectangle(left, this.body.bottom - height, reach + back, height);
     this.lastHitbox = area;
+    this.lastHits.clear();
 
     const game = this.scene as GameScene;
     const groups = game.groups;
@@ -269,7 +273,7 @@ export class Hero extends Player {
       const box = new Phaser.Geom.Rectangle(b.x, b.y, b.width, b.height);
       if (!Phaser.Geom.Intersects.RectangleToRectangle(area, box)) continue;
       // HP, run damage ability, coin drops and bosses are handled by the scene.
-      if (index === 0) this.quickHits.add(enemy);
+      this.lastHits.add(enemy);
       game.strikeEnemy(enemy, step.damage, index);
     }
   }
