@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { HUB } from '@/config/hub';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { bindMuteToggle, playMusic, playSfx } from '@/core/audio';
@@ -50,6 +51,8 @@ interface GameSceneData {
   levelId?: string;
   /** Toast shown on arrival (death / victory messages in the Hub). */
   message?: string;
+  /** Where the hero appears, px. Without it, at the `playerStart` of the level. */
+  spawnX?: number;
 }
 
 /**
@@ -135,6 +138,7 @@ export class GameScene extends Phaser.Scene {
     this.level.build();
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    spawn.x = data.spawnX ?? spawn.x;
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.safe = { x: spawn.x, y: spawn.y };
 
@@ -453,7 +457,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  /** Death: play the hero's death, then he wakes in the Hub with his powers but few coins. */
+  /** Death: play the hero's death, then he wakes by the Hub's portals, with his powers but few coins. */
   private runDeath(): void {
     if (this.dying || this.finished) return;
     this.dying = true;
@@ -467,6 +471,7 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
         this.scene.start(SCENES.GAME, {
           levelId: 'hub',
+          spawnX: HUB.wakeX,
           message: `${STORY.death} Kept ${kept} coins, lost ${lost}. Your powers, shops and portals remain.`,
         });
       });

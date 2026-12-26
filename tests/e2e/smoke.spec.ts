@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { HUB } from '@/config/hub';
 import { STORY } from '@/content/story';
 import { bossLine } from '@/systems/BossLines';
 
@@ -391,6 +392,12 @@ test.describe('bosses, bats and spikes', () => {
       (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').damagePlayer(99),
     );
     await expect.poll(() => levelId(page), { timeout: 10_000 }).toBe('hub');
+    // Between the last shop and the first portal, not at the campsite.
+    const wokeAt = await page.evaluate(
+      () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').player.x,
+    );
+    expect(wokeAt).toBeGreaterThan(HUB.shops.health.x + HUB.shops.health.halfWidth);
+    expect(wokeAt).toBeLessThan(HUB.portals[0] - 56); // half an arch
     const once = { deaths: 1, deathsTo: { ...deathsTo, son1: 1 } };
     await goTo(page, 'ghat');
     expect(bossLine('son1', once)).not.toBe(first);
