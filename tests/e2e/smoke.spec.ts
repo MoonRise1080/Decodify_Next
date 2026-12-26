@@ -515,6 +515,27 @@ test.describe('bosses, bats and spikes', () => {
   test('a bat of the Thicket swoops through the hero once and is gone', async ({ page }) => {
     const errors = collectErrors(page);
     await enterLevel(page, 'thicket');
+
+    // Two others are struck down: one leaves five coins, the other a gem. One in five does.
+    const loot = await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const { enemies, coins } = scene.groups;
+      const bats = enemies.getChildren().filter((e: any) => e.texture.key === 'enemy-bat');
+      const { random } = Math;
+      const left = [0.21, 0.19].map((roll) => {
+        const before = coins.getLength();
+        Math.random = () => roll;
+        scene.strikeEnemy(bats.pop(), 99);
+        return coins
+          .getChildren()
+          .slice(before)
+          .map((coin: any) => Boolean(coin.isGem));
+      });
+      Math.random = random;
+      return left;
+    });
+    expect(loot).toEqual([Array(5).fill(false), [true]]);
+
     await page.evaluate(() => {
       const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
       const enemies = [...scene.groups.enemies.getChildren()];

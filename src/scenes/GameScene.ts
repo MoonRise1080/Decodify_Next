@@ -313,6 +313,10 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(60, 0.003);
     if (!killed) return;
     gameState.addScore(enemy.points);
+    if (Math.random() < enemy.gemChance) {
+      new Gem(this, enemy.x, enemy.y - 10);
+      return;
+    }
     for (let i = 0; i < enemy.drop; i++) {
       new Coin(this, enemy.x + (i - (enemy.drop - 1) / 2) * 18, enemy.y - 10);
     }

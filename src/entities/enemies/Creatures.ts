@@ -155,9 +155,11 @@ export class Bat extends Creature {
 
 /**
  * A bat that swoops a single time, through where the hero stands and up again, and is gone.
- * A hit stops it for a moment, so the hero can finish it.
+ * A hit stops it for a moment, so the hero can finish it. That takes some skill, so it pays well.
  */
 export class PassingBat extends Bat {
+  override drop = 5;
+  override gemChance = 0.2;
   /**
    * Ms until it reaches the hero, and until it flies off. Counted in frame deltas, like its
    * flight, or on a slow computer it would turn away before it gets there.
