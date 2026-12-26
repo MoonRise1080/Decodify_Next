@@ -67,6 +67,23 @@ describe('RunState', () => {
     expect(run.isPortalOpen('grove')).toBe(false);
   });
 
+  it('remembers in which boss fight the hero died, until a fresh game', () => {
+    const run = new RunState();
+    run.foe = 'son1';
+    run.die();
+    run.die(); // on the way back, before any fight
+    run.foe = 'haradhon';
+    run.die();
+    expect(run.deaths).toBe(3);
+    expect(run.deathsTo).toEqual({ son1: 1, son2: 0, son3: 0, haradhon: 1 });
+    expect(run.foe).toBeNull();
+
+    run.foe = 'son2';
+    run.reset();
+    expect(run.deathsTo).toEqual({ son1: 0, son2: 0, son3: 0, haradhon: 0 });
+    expect(run.foe).toBeNull();
+  });
+
   it('judge mode opens every portal and shop and blocks damage; U again toggles invincibility', () => {
     const run = new RunState();
     run.toggleJudgeMode();

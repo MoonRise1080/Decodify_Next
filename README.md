@@ -97,7 +97,8 @@ The two starter levels were replaced by these five.
   - **Rat:** charges when it sees you.
   - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost. In the Thicket it comes out of the dark, swoops through you once and is gone.
   - **Mimic:** sleeps as a chest until you come close.
-- **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he says his line, and his HP bar appears.
+- **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he speaks, and his HP bar appears.
+  - **They know how often you died.** The Youngest mocks you for every death so far, the Middle Son and the Eldest for each time their younger brothers killed you. Haradhon quietly counts how often you could have spared his sons, and came back instead. The lines change as the number grows, and when you return to the same boss.
   - **Warning:** before every attack he holds his wind-up under a red mark, and a red glow on the ground shows exactly where the attack will land. An attack that sends ghosts along the ground has a violet ghost mark instead, and violet arrows show where they will run.
   - **Your answer:** step out of the glow or dodge, and jump over a charge or a ghost. A boss who charges into a wall is stunned.
   - **Opening:** after each attack he stands still long enough for a combo.
@@ -119,14 +120,14 @@ The two starter levels were replaced by these five.
 | Return visits to cleared levels | `src/systems/Revisit.ts` |
 | Hero and combo | `src/entities/Hero.ts`, `src/content/player.ts` |
 | Enemies | `src/entities/Enemy.ts`, `src/entities/enemies/Creatures.ts` |
-| Bosses | `src/content/bosses.ts` (art, numbers, moves), `src/systems/BossBrain.ts` (timing), `src/systems/BossPhases.ts` (the parts of Haradhon's fight), `src/entities/bosses/` (movement, hits, hit zones, shockwaves), `src/systems/Arena.ts` |
+| Bosses | `src/content/bosses.ts` (art, numbers, moves), `src/systems/BossBrain.ts` (timing), `src/systems/BossPhases.ts` (the parts of Haradhon's fight), `src/systems/BossLines.ts` (what they say about your deaths), `src/entities/bosses/` (movement, hits, hit zones, shockwaves), `src/systems/Arena.ts` |
 | Villagers, gems, portals | `src/entities/Captive.ts`, `src/entities/Gem.ts`, `src/entities/Portal.ts` |
 | Hub shops and shop screen | `src/systems/HubShops.ts`, `src/scenes/ShopScene.ts` |
 | Darkness, audio, sprite strips | `src/systems/Darkness.ts`, `src/core/audio.ts`, `src/core/creatures.ts` |
 | Levels | `src/levels/{hub,ghat,grove,thicket,keep}/*.json` |
 | Story text | `src/content/story.ts` |
 | Ending | `src/scenes/EndingScene.ts` |
-| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases and art), `tests/e2e/smoke.spec.ts` |
+| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts`, `tests/unit/bossLines.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases, lines and art), `tests/e2e/smoke.spec.ts` |
 
 ## AI features and offline behaviour
 

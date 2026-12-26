@@ -98,6 +98,7 @@ export class GameScene extends Phaser.Scene {
     this.platformPrev.clear();
     this.captives = [];
     this.bossDefeated = false;
+    run.foe = null; // nobody's fight carries over from another level
     this.hasBoss = (def.objects ?? []).some((o) => o.type.startsWith('boss.'));
     // The village is safe: rest to full HP.
     if (def.id === 'hub') run.heal(run.maxHp);
@@ -340,6 +341,7 @@ export class GameScene extends Phaser.Scene {
 
   private onBossDefeated(id: string, shadow: boolean): void {
     this.bossDefeated = true;
+    run.foe = null;
     bus.emit('boss:hp', { name: '', hp: 0, max: 0 });
     gameState.addScore(1000);
     if (id === 'haradhon') {

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { STORY } from '@/content/story';
+import { bossLine } from '@/systems/BossLines';
 
 /**
  * End-to-end smoke tests.
@@ -7,8 +9,9 @@ import { expect, test, type Page } from '@playwright/test';
  * boss and rescuing the villager returns to the Hub with the next portal open, that
  * his shadow waits in the cleared level and gives a gem,
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
- * and can be beaten, that Haradhon calls his sons and strikes from the dark first, and
- * that a bat pauses after its swoop, or is gone in the Thicket — all without a runtime error.
+ * and can be beaten, that the sons mock the hero for his deaths, that Haradhon calls
+ * his sons and strikes from the dark first, and that a bat pauses after its swoop, or
+ * is gone in the Thicket — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -163,6 +166,11 @@ async function enterLevel(page: Page, level: string): Promise<void> {
   await bootToTitle(page);
   await page.keyboard.press('Enter');
   await expect.poll(() => levelId(page)).toBe('hub');
+  await goTo(page, level);
+}
+
+/** Go straight to another level, and wait until it and its HUD have started. */
+async function goTo(page: Page, level: string): Promise<void> {
   await page.evaluate(
     (levelId) =>
       (window as { __DECODIFY__?: any }).__DECODIFY__.scene
@@ -170,7 +178,10 @@ async function enterLevel(page: Page, level: string): Promise<void> {
         .scene.start('Game', { levelId }),
     level,
   );
-  await expect.poll(() => levelId(page)).toBe(level);
+  await page.waitForFunction((level) => {
+    const { scene } = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    return scene.getScene('Hud').levelId === level && scene.isActive('Hud');
+  }, level);
 }
 
 test.describe('bosses and bats', () => {
@@ -248,6 +259,39 @@ test.describe('bosses and bats', () => {
       expect(errors, errors.join('\n')).toEqual([]);
     });
   }
+
+  test('the sons mock the hero for his deaths when he comes back', async ({ page }) => {
+    const errors = collectErrors(page);
+    /** Wake the boss of the level, and read what he says. */
+    const wake = () =>
+      page.evaluate(() => {
+        const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+        const boss = scene.groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
+        boss.hit(1, 0);
+        return scene.scene.get('Hud').toast.text;
+      });
+    const [youngest, middle] = [STORY.levels.water, STORY.levels.grove].map(
+      ({ boss }) => boss.split(',')[0],
+    );
+    const deathsTo = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
+
+    await enterLevel(page, 'ghat');
+    const first = bossLine('son1', { deaths: 0, deathsTo });
+    expect(await wake()).toBe(`${youngest}: “${first}”`);
+
+    // The hero dies in that fight, wakes up in the village and returns.
+    await page.evaluate(() =>
+      (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').damagePlayer(99),
+    );
+    await expect.poll(() => levelId(page), { timeout: 10_000 }).toBe('hub');
+    const once = { deaths: 1, deathsTo: { ...deathsTo, son1: 1 } };
+    await goTo(page, 'ghat');
+    expect(bossLine('son1', once)).not.toBe(first);
+    expect(await wake()).toBe(`${youngest}: “${bossLine('son1', once)}”`);
+    await goTo(page, 'grove');
+    expect(await wake()).toBe(`${middle}: “${bossLine('son2', once)}”`);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
 
   test('Haradhon calls his sons in order and strikes from the dark before he falls', async ({
     page,

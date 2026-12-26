@@ -24,6 +24,7 @@ import { HitZone } from '@/entities/bosses/HitZone';
 import type { GameScene } from '@/scenes/GameScene';
 import { findArena, type Arena } from '@/systems/Arena';
 import { BossBrain, swingMs, type BossSense, type BossStep, type Wave } from '@/systems/BossBrain';
+import { bossLine } from '@/systems/BossLines';
 import { run } from '@/systems/RunState';
 import { approach, clamp } from '@/utils/math';
 
@@ -233,13 +234,17 @@ export class Boss extends Enemy {
   private wake(): void {
     this.awake = true;
     if (this.role === 'shadow') bus.emit('toast', { text: STORY.shadow.wakes });
-    else this.say(STORY.bosses[this.id].intro.join(' '));
+    else {
+      run.foe = this.id; // from now on the hero's death is his
+      this.say(bossLine(this.id, run));
+    }
     this.showHp();
     this.scene.cameras.main.shake(260, 0.006);
   }
 
   protected say(line: string): void {
-    bus.emit('toast', { text: `${this.displayName}: “${line}”` });
+    const [name] = this.displayName.split(','); // without his epithet: shorter to read in a fight
+    bus.emit('toast', { text: `${name}: “${line}”` });
   }
 
   /** `waiting` while a shadow fights for him. */

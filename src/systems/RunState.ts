@@ -8,6 +8,7 @@ import {
   type AbilityId,
   type LevelId,
 } from '@/config/run';
+import type { BossId } from '@/content/bosses';
 
 export type Abilities = Record<AbilityId, number>;
 
@@ -24,6 +25,10 @@ export class RunState {
   abilities: Abilities = { speed: 1, damage: 1, health: 1 };
   cleared = new Set<LevelId>();
   deaths = 0;
+  /** How many of those deaths each boss caused: every death from the start of his fight to its end. */
+  deathsTo: Record<BossId, number> = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
+  /** The boss whose fight has started and is not over yet. */
+  foe: BossId | null = null;
   /** Judge mode (U on Level Select): every portal and shop open. Survives death and new runs. */
   allOpen = false;
   /** Judge mode: the hero takes no damage. Toggled with U on Level Select. */
@@ -113,6 +118,8 @@ export class RunState {
     const kept = Math.floor(this.coins * BANK_SHARE);
     const lost = this.coins - kept;
     this.deaths += 1;
+    if (this.foe) this.deathsTo[this.foe] += 1;
+    this.foe = null;
     this.coins = kept;
     this.gems = 0;
     this.hp = this.maxHp;
@@ -124,6 +131,8 @@ export class RunState {
     this.coins = 0;
     this.gems = 0;
     this.deaths = 0;
+    this.deathsTo = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
+    this.foe = null;
     this.abilities = { speed: 1, damage: 1, health: 1 };
     this.cleared.clear();
     this.hp = this.maxHp;
