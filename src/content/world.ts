@@ -1,4 +1,5 @@
 import { registerEntity } from '@/core/Registry';
+import { GAME } from '@/config/game';
 import type { AbilityId } from '@/config/run';
 import { BOSSES, type BossId } from '@/content/bosses';
 import { Boss } from '@/entities/bosses/Boss';
@@ -13,7 +14,11 @@ import { STORY } from '@/content/story';
 
 /** Level content: creatures, bosses, captives, gems and the way home. */
 
-registerEntity('enemy.slime', (scene, spec) => new Slime(scene, spec.x, spec.y));
+// `{ "type": "enemy.slime", "strays": 1 }`: it stays within that many tiles of its place.
+registerEntity('enemy.slime', (scene, spec) => {
+  const strays = spec.strays === undefined ? undefined : Number(spec.strays) * GAME.TILE_SIZE;
+  return new Slime(scene, spec.x, spec.y, strays);
+});
 registerEntity('enemy.rat', (scene, spec) => new Rat(scene, spec.x, spec.y));
 // `{ "type": "enemy.bat", "once": true }`: it swoops a single time and is gone.
 registerEntity('enemy.bat', (scene, spec) =>

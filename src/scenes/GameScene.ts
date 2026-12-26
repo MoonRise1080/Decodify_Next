@@ -25,6 +25,7 @@ import { LEVEL_REWARD, type LevelId } from '@/config/run';
 import { Coin } from '@/entities/Coin';
 import type { Captive } from '@/entities/Captive';
 import { Gem } from '@/entities/Gem';
+import { Approach } from '@/systems/Approach';
 import { Darkness } from '@/systems/Darkness';
 import { HubShops } from '@/systems/HubShops';
 import { Leaves } from '@/systems/Leaves';
@@ -77,6 +78,7 @@ export class GameScene extends Phaser.Scene {
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
   private darkness?: Darkness;
   private leaves?: Leaves;
+  private approach?: Approach;
   private hubShops?: HubShops;
   private safe = { x: 0, y: 0 };
   private nextSafeAt = 0;
@@ -148,6 +150,11 @@ export class GameScene extends Phaser.Scene {
 
     const offBoss = bus.on('boss:defeated', ({ id, shadow }) => this.onBossDefeated(id, shadow));
     this.events.once('shutdown', offBoss);
+    // The last fight has its own music.
+    const offWoke = bus.on('boss:woke', ({ id }) => {
+      if (id === 'haradhon') playMusic(this, 'bgm-final-boss');
+    });
+    this.events.once('shutdown', offWoke);
     if (data.message) {
       const message = data.message;
       this.time.delayedCall(900, () => bus.emit('toast', { text: message }));
@@ -156,6 +163,7 @@ export class GameScene extends Phaser.Scene {
     this.setupCamera();
     this.setupCollisions();
     this.leaves = theme.leaves ? new Leaves(this) : undefined;
+    this.approach = def.lastDrop ? new Approach(this, def.lastDrop) : undefined;
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id, hint: def.hint });
@@ -175,8 +183,6 @@ export class GameScene extends Phaser.Scene {
 
     if (def.id === 'hub') {
       playMusic(this, 'bgm-hub');
-    } else if (def.theme === 'castle') {
-      playMusic(this, 'bgm-final-boss');
     } else {
       playMusic(this, 'bgm-boss');
     }
@@ -202,6 +208,7 @@ export class GameScene extends Phaser.Scene {
     this.carryRiders();
     this.darkness?.update();
     this.leaves?.update(delta);
+    this.approach?.update();
     if (!this.hubShops?.update()) this.updatePortals();
     this.updateCaptives();
     this.trackSafeGround(time);

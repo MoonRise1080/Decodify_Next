@@ -45,6 +45,11 @@ export interface LevelDef {
   map: string[];
   /** Enemies, coins, NPCs, the goal, platforms… */
   objects?: SpawnSpec[];
+  /**
+   * The last tile before a long drop to the boss, in tile units: the tile the hero stands in. The
+   * camera shows him the ground there, and below it the music is silent until the boss wakes.
+   */
+  lastDrop?: TilePoint;
   /** Short line shown when the level starts. */
   hint?: string;
 }
@@ -106,6 +111,7 @@ export interface GameEvents {
   'run:changed': Record<string, never>;
   /** `waiting`: a shadow fights for him, so his bar makes room for the shadow's. */
   'boss:hp': { name: string; hp: number; max: number; waiting?: boolean };
+  'boss:woke': { id: string };
   'boss:defeated': { id: string; shadow: boolean };
   'tuning:changed': { key: string; value: number };
 }

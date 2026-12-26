@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ASSET_MANIFEST } from '@/config/assets';
 import { HUB } from '@/config/hub';
 import { THEMES } from '@/config/theme';
+import { allLevels } from '@/levels/worlds';
 
 const layered = Object.entries(THEMES).flatMap(([name, { layers }]) =>
   layers ? [{ name, layers }] : [],
@@ -26,6 +27,14 @@ describe('painted backgrounds', () => {
     expect(grounds).toEqual(expect.arrayContaining(['ground-autumn', 'ground-snow']));
     if (themes.some(({ leaves }) => leaves)) grounds.push('leaves');
     for (const key of grounds) expect(fileOf(key), key).toBeDefined();
+  });
+
+  it('has a picture for everything that stands around in a stage', () => {
+    const kinds = allLevels().flatMap(({ objects = [] }) =>
+      objects.filter(({ type }) => type === 'decor').map(({ kind }) => `decor-${kind}`),
+    );
+    expect(kinds).toContain('decor-torch');
+    for (const key of new Set(kinds)) expect(fileOf(key), key).toBeDefined();
   });
 
   // One missing file and the whole stage falls back to shapes, without an error.

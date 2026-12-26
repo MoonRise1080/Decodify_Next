@@ -2,6 +2,8 @@ import { animKey, CREATURES, fitBody, type CreatureId } from '@/core/creatures';
 import { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
+const SLIME = { scale: 1.3, speed: 40 };
+
 /**
  * The level roster, built on the Monsters Creatures Fantasy art:
  *   Slime  (Ghat)     slow, tanky, hops over gaps
@@ -12,9 +14,13 @@ import type { GameScene } from '@/scenes/GameScene';
  */
 abstract class Creature extends Enemy {
   protected dir = -1;
+  /** Where the map put it, px. */
+  protected readonly homeX: number;
+  private nextHop = 0;
 
   constructor(scene: GameScene, x: number, y: number, id: CreatureId, scale: number) {
     super(scene, x, y, CREATURES[id].key, 0);
+    this.homeX = x;
     this.setScale(scale);
     fitBody(this, id);
     // Feet on the floor of the spawn tile.
@@ -39,32 +45,45 @@ abstract class Creature extends Enemy {
   protected patrol(speed: number): void {
     if (this.body.blocked.left) this.dir = 1;
     if (this.body.blocked.right) this.dir = -1;
-    const level = this.game.level;
-    if (level && this.body.blocked.down) {
-      const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
-      if (!level.isSolidAt(aheadX, this.body.bottom + 4)) this.dir *= -1;
-    }
+    if (this.game.level && this.body.blocked.down && !this.groundAhead()) this.dir *= -1;
     this.setVelocityX(this.dir * speed);
     this.setFlipX(this.dir < 0);
+  }
+
+  /** Does the ground go on in the direction it faces? A thin platform does not count. */
+  protected groundAhead(): boolean {
+    const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
+    return this.game.level.isSolidAt(aheadX, this.body.bottom + 4);
+  }
+
+  /** The way of a slime: slowly, with a hop now and then, and at most `strays` px from its home. */
+  protected crawl(time: number, strays: number): void {
+    const away = this.x - this.homeX;
+    if (Math.abs(away) > strays) this.dir = -Math.sign(away);
+    this.patrol(SLIME.speed);
+    if (this.body.blocked.down && time > this.nextHop) {
+      this.nextHop = time + 1800 + Math.random() * 900;
+      this.setVelocityY(-360);
+    }
   }
 }
 
 export class Slime extends Creature {
-  private nextHop = 0;
-
-  constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, 'slime', 1.3);
+  /** `strays`: how far it goes from its place, px. Without it, as far as its ground goes. */
+  constructor(
+    scene: GameScene,
+    x: number,
+    y: number,
+    private strays = Infinity,
+  ) {
+    super(scene, x, y, 'slime', SLIME.scale);
     this.hp = 3;
     this.points = 120;
     this.drop = 3;
   }
 
   protected tick(time: number): void {
-    this.patrol(40);
-    if (this.body.blocked.down && time > this.nextHop) {
-      this.nextHop = time + 1800 + Math.random() * 900;
-      this.setVelocityY(-360);
-    }
+    this.crawl(time, this.strays);
   }
 }
 
@@ -102,7 +121,6 @@ const BAT = {
 const PASSING = { climbMs: 500, fadeMs: 400 };
 
 export class Bat extends Creature {
-  private homeX: number;
   private homeY: number;
   private swoopUntil = 0;
   private hangUntil = 0;
@@ -111,7 +129,6 @@ export class Bat extends Creature {
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, 'bat', 1);
     this.body.setAllowGravity(false);
-    this.homeX = x;
     this.homeY = y;
     this.y = y;
     this.hp = 2;
