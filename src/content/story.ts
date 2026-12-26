@@ -55,6 +55,15 @@ export const STORY = {
     },
     haradhon: {
       intro: ['Ten sons. Ten graves.', 'You cannot break what I have become.'],
+      /** He calls the shadow of a son. */
+      calls: {
+        son1: 'Eldest. Stand between us once more.',
+        son2: 'My second. The grove has no peace for you either.',
+        son3: 'Little one… forgive me.',
+      },
+      bats: 'Rise, my lost sons!',
+      /** The first time he puts out the light. */
+      dark: 'You should not have to see this.',
       freed: 'The curse shatters. Haradhon weeps, and the village wakes.',
     },
   },

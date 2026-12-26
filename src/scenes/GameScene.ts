@@ -213,7 +213,17 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
-    this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+    // The fallen and the untouchable do not stand in the others' way.
+    const solid = (object: unknown) => {
+      const { alive, untouchable } = object as Enemy;
+      return alive && !untouchable;
+    };
+    this.physics.add.collider(
+      this.groups.enemies,
+      this.groups.enemies,
+      undefined,
+      (a, b) => solid(a) && solid(b),
+    );
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
@@ -273,7 +283,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || enemy.untouchable) return;
 
     const player = this.player;
     if (run.invincible) return; // judge mode: enemies pass through harmlessly
@@ -287,7 +297,7 @@ export class GameScene extends Phaser.Scene {
    * Damage = `power` (the combo step's damage) × the run's damage ability.
    */
   strikeEnemy(enemy: Enemy, power: number): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || enemy.untouchable) return;
     const killed = enemy.hit(run.damage * power, this.player.x);
     this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffffff, killed ? 10 : 4);
     this.cameras.main.shake(60, 0.003);

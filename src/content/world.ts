@@ -2,6 +2,7 @@ import { registerEntity } from '@/core/Registry';
 import type { AbilityId } from '@/config/run';
 import { BOSSES, type BossId } from '@/content/bosses';
 import { Boss } from '@/entities/bosses/Boss';
+import { Haradhon } from '@/entities/bosses/Haradhon';
 import { Captive } from '@/entities/Captive';
 import { Bat, Mimic, Rat, Slime } from '@/entities/enemies/Creatures';
 import { Gem } from '@/entities/Gem';
@@ -19,7 +20,11 @@ registerEntity('enemy.mimic', (scene, spec) => new Mimic(scene, spec.x, spec.y))
 registerEntity('gem', (scene, spec) => new Gem(scene, spec.x, spec.y));
 
 for (const id of Object.keys(BOSSES) as BossId[]) {
-  registerEntity(`boss.${id}`, (scene, spec) => new Boss(scene, spec.x, spec.y, id, !!spec.shadow));
+  registerEntity(`boss.${id}`, (scene, spec) =>
+    id === 'haradhon'
+      ? new Haradhon(scene, spec.x, spec.y)
+      : new Boss(scene, spec.x, spec.y, id, spec.shadow ? 'shadow' : 'boss'),
+  );
 }
 
 // Way back to the village from a cleared level (placed by systems/Revisit).

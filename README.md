@@ -72,7 +72,7 @@ To test any world in seconds: **Title → `L` → `U` → pick a card**.
 | I | The Drowned Ghat (`ghat`) | River banks; cursed water pits burn on touch; moving raft | Slime, Rat | **Eldest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
 | II | The Pale Grove (`grove`) | Light forest; springs to the canopy, spike pits, moving platform | Rat, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge |
 | III | The Black Thicket (`thicket`) | Deep forest in darkness: you only see a circle of light around the hero; thorn pits | Bat, Slime, Rat, Mimic | **Youngest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut |
-| IV | Haradhon's Keep (`keep`) | Castle; spike pits, moving platforms, chests that bite | Mimic, Rat, Bat | **Haradhon, Vessel of the Curse** (crowned king: three-swing combos, and his sons' leap and charge) | none: ending scene |
+| IV | Haradhon's Keep (`keep`) | Castle; spike pits, moving platforms, chests that bite | Mimic, Rat, Bat | **Haradhon, Vessel of the Curse** (crowned king: three-swing combos, and his sons' leap and charge; calls their shadows, then strikes from the dark) | none: ending scene |
 
 The two starter levels were replaced by these five.
 
@@ -102,7 +102,11 @@ The two starter levels were replaced by these five.
   - **Your answer:** step out of the glow or dodge, and jump over a charge or a ghost. A boss who charges into a wall is stunned.
   - **Opening:** after each attack he stands still long enough for a combo.
   - **Your hits** stun him for a moment and push him back. That delays his attack but does not cancel it, and nothing stops a leap, dive or charge once it has begun.
-  - **Below half HP** each gets a new move: the Eldest's cut sends a ghost along the ground, the Middle Son charges twice, the Youngest slams his staff for a ghost each way, and Haradhon charges twice and calls bats.
+  - **Below half HP** each gets a new move: the Eldest's cut sends a ghost along the ground, the Middle Son charges twice, the Youngest slams his staff for a ghost each way, and Haradhon charges twice.
+- **Haradhon's last stand.** His health grows with your damage upgrades, at half the rate. At 75, 50, 25 and 10% of it something new happens, and no blow can skip it.
+  - **At 75, 50 and 25%** he rises out of reach, see-through, and calls the shadow of a son: the Eldest, then the Middle Son, then the Youngest, each as strong as the first time you met. Beat it and Haradhon comes back down, open for a moment. After the second shadow he also calls bats.
+  - **After the third shadow** he puts out the light from time to time. You only see a small circle around the hero, and Haradhon is gone until his mark shows where he will strike. It is quick and there is no glow: dodge. Then the light returns.
+  - **At 10%** he strikes from the dark three times in a row.
 - **New hazards.** Two new tile kinds, `water` and `thorns`. Hazards and pits cost 1 HP and put you back on the last safe ground.
 - **HUD.** Hearts, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero.
 - **Audio.** Village, boss and final-boss music; sound effects for attacks, jumps, coins, portals and menus; mute with `M`.
@@ -115,14 +119,14 @@ The two starter levels were replaced by these five.
 | Return visits to cleared levels | `src/systems/Revisit.ts` |
 | Hero and combo | `src/entities/Hero.ts`, `src/content/player.ts` |
 | Enemies | `src/entities/Enemy.ts`, `src/entities/enemies/Creatures.ts` |
-| Bosses | `src/content/bosses.ts` (art, numbers, moves), `src/systems/BossBrain.ts` (timing), `src/entities/bosses/` (movement, hits, hit zones, shockwaves), `src/systems/Arena.ts` |
+| Bosses | `src/content/bosses.ts` (art, numbers, moves), `src/systems/BossBrain.ts` (timing), `src/systems/BossPhases.ts` (the parts of Haradhon's fight), `src/entities/bosses/` (movement, hits, hit zones, shockwaves), `src/systems/Arena.ts` |
 | Villagers, gems, portals | `src/entities/Captive.ts`, `src/entities/Gem.ts`, `src/entities/Portal.ts` |
 | Hub shops and shop screen | `src/systems/HubShops.ts`, `src/scenes/ShopScene.ts` |
 | Darkness, audio, sprite strips | `src/systems/Darkness.ts`, `src/core/audio.ts`, `src/core/creatures.ts` |
 | Levels | `src/levels/{hub,ghat,grove,thicket,keep}/*.json` |
 | Story text | `src/content/story.ts` |
 | Ending | `src/scenes/EndingScene.ts` |
-| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/unit/bossBrain.test.ts` and `tests/unit/bosses.test.ts` (boss moves and art), `tests/e2e/smoke.spec.ts` |
+| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases and art), `tests/e2e/smoke.spec.ts` |
 
 ## AI features and offline behaviour
 

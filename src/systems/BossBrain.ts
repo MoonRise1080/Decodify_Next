@@ -1,4 +1,4 @@
-import type { AttackId, BossAnim, BossAttack } from '@/content/bosses';
+import type { AttackId, BossAnim, BossAttack, ShadowId } from '@/content/bosses';
 import type { ArenaEnd } from '@/systems/Arena';
 
 /** What a boss knows each frame. Distances are in px. */
@@ -19,6 +19,10 @@ export interface BossSense {
   wounded: boolean;
   /** Ready to call more bats (Haradhon). */
   canSummon: boolean;
+  /** The son's shadow he called is still standing (Haradhon). */
+  guarded: boolean;
+  /** The attacks he is ready to make from the dark; empty while he is not (Haradhon). */
+  blind: readonly AttackId[];
 }
 
 /** Which way a strike sends shockwaves along the ground. */
@@ -55,7 +59,25 @@ export type BossStep =
   /** Stand still: the hero's opening. */
   | { do: 'rest'; ms: number }
   /** Ran into a wall: the longest opening. */
-  | { do: 'stunned'; ms: number };
+  | { do: 'stunned'; ms: number }
+  /** Called into a fight: he takes shape. */
+  | { do: 'appear'; ms: number }
+  /** A blow has carried him to a mark of his health (BossPhases): he reels before he answers. */
+  | { do: 'reel'; ms: number }
+  /** Rise out of the hero's reach. */
+  | { do: 'rise'; ms: number }
+  /** Call the shadow of a son, who fights for him. */
+  | { do: 'call'; son: ShadowId; ms: number }
+  /** Hang in the air until that shadow is beaten. */
+  | { do: 'watch' }
+  /** Come back down. Ends on the ground. */
+  | { do: 'land' }
+  /** The light closes in around the hero. From here to `light`, a warning is only its mark. */
+  | { do: 'dark'; ms: number }
+  /** Gone in the dark, for a random time from `min` to `max` ms. */
+  | { do: 'lurk'; min: number; max: number }
+  /** The light returns. */
+  | { do: 'light' };
 
 /**
  * Chooses the next move. Called when the previous move is over; `turn` counts
@@ -79,6 +101,26 @@ const MAX_FLIGHT_MS = 2500;
 const UNSTOPPABLE = new Set<BossStep['do']>(['back', 'leap', 'dive', 'charge', 'swing']);
 /** Openings end on time even if he is stunned meanwhile, or hitting him could go on forever. */
 const OPENINGS = new Set<BossStep['do']>(['stalk', 'float', 'rest', 'stunned']);
+/** Nothing can touch him, and he touches nothing: he is out of reach, or not really there. */
+const UNTOUCHABLE = new Set<BossStep['do']>([
+  'appear',
+  'reel',
+  'rise',
+  'call',
+  'watch',
+  'land',
+  'dark',
+  'lurk',
+]);
+
+export interface BrainOptions {
+  /** How he moves between attacks. */
+  gait?: 'stalk' | 'float';
+  /** Everything but the openings goes this much faster. Steps and `time` count in his own ms. */
+  pace?: number;
+  /** From 0 to 1, for what he leaves to chance. */
+  random?: () => number;
+}
 
 /**
  * Plays a boss's moves step by step: what to do next, and when. Phaser-free, so
@@ -93,15 +135,20 @@ export class BossBrain {
   private flew = false;
   private turn = 0;
   private stunLeft = 0;
+  /** Drawn anew for every step. */
+  private chance = 0;
+  private readonly gait: 'stalk' | 'float';
+  private readonly pace: number;
+  private readonly random: () => number;
 
   constructor(
     private readonly plan: BossPlan,
     private readonly attacks: Partial<Record<AttackId, BossAttack>>,
-    /** How he moves between attacks. */
-    private readonly gait: 'stalk' | 'float' = 'stalk',
-    /** Everything but the openings goes this much faster. Steps and `time` count in his own ms. */
-    private readonly pace = 1,
+    { gait = 'stalk', pace = 1, random = Math.random }: BrainOptions = {},
   ) {
+    this.gait = gait;
+    this.pace = pace;
+    this.random = random;
     this.queue = [{ do: gait, ms: 900 }]; // he starts by coming closer
   }
 
@@ -124,11 +171,23 @@ export class BossBrain {
     return this.stunLeft > 0;
   }
 
+  get untouchable(): boolean {
+    return this.current !== null && UNTOUCHABLE.has(this.current.do);
+  }
+
   /** The hero hit him. Returns true if that stuns him: not when he is already on his way. */
   stun(ms: number): boolean {
     if (this.current && UNSTOPPABLE.has(this.current.do)) return false;
+    if (this.untouchable) return false;
     this.stunLeft = ms;
     return true;
+  }
+
+  /** Drop whatever he is doing or has planned, and do this instead. */
+  interrupt(steps: readonly BossStep[]): void {
+    this.queue = [...steps];
+    this.current = null;
+    this.stunLeft = 0;
   }
 
   /** Advance by `delta` ms. Returns the steps that start now, in order. */
@@ -146,6 +205,7 @@ export class BossBrain {
       this.current = this.next(see);
       this.elapsed = 0;
       this.flew = false;
+      this.chance = this.random();
       if (this.current) started.push(this.current);
     }
     return started;
@@ -186,7 +246,14 @@ export class BossBrain {
         return this.elapsed >= swingMs(this.attacks[step.attack]);
       case 'strike':
         return this.elapsed >= followMs(this.attacks[step.attack]);
+      case 'watch':
+        return !see.guarded;
+      case 'land':
+        return see.grounded || this.elapsed >= MAX_FLIGHT_MS;
+      case 'lurk':
+        return this.elapsed >= step.min + (step.max - step.min) * this.chance;
       case 'summon':
+      case 'light':
         return true;
       default:
         return this.elapsed >= step.ms;

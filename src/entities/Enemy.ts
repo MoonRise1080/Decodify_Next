@@ -24,6 +24,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   drop = 2;
   /** How long a non-fatal hit freezes the enemy in place, ms. */
   stunMs = 600;
+  /** Nothing hits it, and it hurts nobody. */
+  untouchable = false;
   private hitUntil = 0;
   private stunUntil = 0;
 
@@ -59,7 +61,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
    * quick attack's 160 ms impact, or a Space right after another hit is lost.
    */
   hit(damage: number, fromX: number): boolean {
-    if (!this.alive || this.scene.time.now < this.hitUntil) return false;
+    if (!this.alive || this.untouchable || this.scene.time.now < this.hitUntil) return false;
     this.hitUntil = this.scene.time.now + 120;
     this.hp -= damage;
     if (this.hp <= 0) {

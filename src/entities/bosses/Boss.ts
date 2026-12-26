@@ -3,15 +3,16 @@ import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import {
   BOSS_SCALE,
+  bossHp,
   bossLook,
   BOSSES,
-  scaledHp,
   SHADOW,
   type AttackId,
   type BossAnim,
   type BossDef,
   type BossId,
   type BossLook,
+  type BossRole,
 } from '@/content/bosses';
 import { playSfx } from '@/core/audio';
 import { bossAnimKey } from '@/core/creatures';
@@ -20,7 +21,6 @@ import { STORY } from '@/content/story';
 import { Enemy } from '@/entities/Enemy';
 import { GLOW_DEPTH, hurtHeroIn, Shockwave, WAVE } from '@/entities/bosses/attacks';
 import { HitZone } from '@/entities/bosses/HitZone';
-import { Bat } from '@/entities/enemies/Creatures';
 import type { GameScene } from '@/scenes/GameScene';
 import { findArena, type Arena } from '@/systems/Arena';
 import { BossBrain, swingMs, type BossSense, type BossStep, type Wave } from '@/systems/BossBrain';
@@ -45,10 +45,10 @@ const DIVE_REACH = 320;
 const FLOAT_SPEED = 420;
 /** How fast he comes to a stop, px/s². */
 const FRICTION = 1500;
-/** Haradhon keeps at most `max` bats alive, calls them at most this often, and this high up. */
-const BATS = { max: 2, everyMs: 6000, height: 240 };
+/** A shadow that was called takes shape for this long, ms, before it can hurt or be hurt. */
+const APPEAR_MS = 900;
 /** Colour of the possession aura: calm, about to attack, about to send ghosts, and wounded. */
-const AURA = { calm: 0x7a0f2a, warning: 0xff3b30, ghosts: 0xa040ff, wounded: 0xb0123c };
+export const AURA = { calm: 0x7a0f2a, warning: 0xff3b30, ghosts: 0xa040ff, wounded: 0xb0123c };
 
 /** How far something slides within `ms` while it brakes from `speed`, px. */
 function slide(speed: number, ms: number): number {
@@ -63,12 +63,14 @@ function slide(speed: number, ms: number): number {
  * they will land (HitZone). He never leaves the flat ground he starts on
  * (systems/Arena).
  *
- * His shadow is the same boss with more health and a faster `pace`. Everything here
- * is planned in his own time (the brain's ms) and only sped up where it meets physics:
- * speeds times `pace`, accelerations times its square. So he covers the same distances.
+ * His shadow on a return visit is the same boss with more health and a faster `pace`.
+ * Everything here is planned in his own time (the brain's ms) and only sped up where it
+ * meets physics: speeds times `pace`, accelerations times its square. So he covers the
+ * same distances.
  *
  * Reports HP over the bus (`boss:hp`) and `boss:defeated` on death; the
- * GameScene frees the captive and opens the exit.
+ * GameScene frees the captive and opens the exit. A shadow called by Haradhon
+ * (see `enter`) does not report its death: he watches it himself.
  */
 export class Boss extends Enemy {
   readonly id: BossId;
@@ -78,12 +80,12 @@ export class Boss extends Enemy {
   /** Last hit area, in world px (for debugging and tests). */
   lastHitbox?: Phaser.Geom.Rectangle;
 
+  protected readonly brain: BossBrain;
+  protected readonly arena: Arena;
+  protected readonly aura: Phaser.GameObjects.Ellipse;
+  private readonly mark: Phaser.GameObjects.Image;
   private readonly look: BossLook;
   private readonly pace: number;
-  private readonly brain: BossBrain;
-  private readonly arena: Arena;
-  private readonly aura: Phaser.GameObjects.Ellipse;
-  private readonly mark: Phaser.GameObjects.Image;
   private readonly zone: HitZone;
   private awake = false;
   /** The way he faces: 1 right, -1 left. */
@@ -96,8 +98,6 @@ export class Boss extends Enemy {
   private takeOff = 0;
   /** The latest hit was a quick attack (Space). */
   private quickHit = false;
-  private summonIn = 0;
-  private bats: Bat[] = [];
   private waves: Shockwave[] = [];
 
   constructor(
@@ -105,17 +105,17 @@ export class Boss extends Enemy {
     x: number,
     y: number,
     id: BossId,
-    readonly shadow = false,
+    readonly role: BossRole = 'boss',
   ) {
     const def = BOSSES[id];
-    const look = bossLook(id, shadow);
+    const look = bossLook(id, role !== 'boss');
     super(scene, x, y, look.key, 0);
     this.look = look;
-    this.pace = shadow ? SHADOW.pace : 1;
-    this.displayName = shadow ? STORY.shadow.name(def.name) : def.name;
+    this.pace = role === 'shadow' ? SHADOW.pace : 1;
+    this.displayName = role === 'boss' ? def.name : STORY.shadow.name(def.name);
     this.id = id;
     this.def = def;
-    this.maxHp = shadow ? scaledHp(def.hp * SHADOW.health, run.damage) : def.hp;
+    this.maxHp = bossHp(id, role, run.damage);
     this.hp = this.maxHp;
     this.contactDamage = 1;
     this.points = 1000;
@@ -132,7 +132,7 @@ export class Boss extends Enemy {
     const height = tall * BOSS_SCALE;
     this.arena = findArena((px, py) => scene.level.isSolidAt(px, py), x, y, height);
     this.x = this.post(x);
-    this.y = this.arena.floor - (feet - frame.height / 2) * BOSS_SCALE;
+    this.y = this.standingY;
     this.setFlipX(true);
     this.play(this.anim('idle'));
 
@@ -150,17 +150,34 @@ export class Boss extends Enemy {
       this.zone.destroy();
     });
 
-    this.brain = new BossBrain(def.plan, def.attacks, def.hover ? 'float' : 'stalk', this.pace);
+    this.brain = new BossBrain(def.plan, def.attacks, { gait: this.gait, pace: this.pace });
     scene.groups.enemies.add(this);
     // Faster leaps of the same height. After joining the group, which resets it.
     this.body.setGravityY(TUNING.gravity * (this.pace ** 2 - 1));
   }
 
-  private get game(): GameScene {
+  /** Haradhon called this shadow: it takes shape and fights without waiting for the hero. */
+  enter(): void {
+    this.awake = true;
+    this.untouchable = true;
+    this.setAlpha(0);
+    this.brain.interrupt([
+      { do: 'appear', ms: APPEAR_MS },
+      { do: this.gait, ms: 900 },
+    ]);
+    this.showHp();
+  }
+
+  protected get game(): GameScene {
     return this.scene as GameScene;
   }
 
-  private anim(name: BossAnim, warn = false): string {
+  /** How he moves between attacks. */
+  private get gait(): 'stalk' | 'float' {
+    return this.def.hover ? 'float' : 'stalk';
+  }
+
+  protected anim(name: BossAnim, warn = false): string {
     return bossAnimKey(this.look, name, warn);
   }
 
@@ -169,21 +186,21 @@ export class Boss extends Enemy {
   }
 
   /** Sideways distance to the hero; negative when he is to the left. */
-  private get heroDx(): number {
+  protected get heroDx(): number {
     return this.game.player.body.center.x - this.body.center.x;
   }
 
   protected tick(time: number, delta: number): void {
+    if (this.awake) this.fight(time, Math.min(delta, 50));
+    else if (Math.abs(this.heroDx) < this.def.wake) this.wake();
+    // Last, because a step can put him somewhere else.
     const { center, bottom } = this.body;
     const height = this.def.sheet.tall * BOSS_SCALE;
     this.aura.setPosition(center.x, bottom - height / 2);
     this.mark.setPosition(center.x, bottom - height - 14 + Math.sin(time / 60) * 3);
-    if (!this.awake) {
-      if (Math.abs(this.heroDx) < this.def.wake) this.wake();
-      return;
-    }
-    const ms = Math.min(delta, 50);
-    this.summonIn -= ms;
+  }
+
+  private fight(time: number, ms: number): void {
     this.zone.clear();
     if (this.game.player.dead) {
       this.mark.setVisible(false);
@@ -192,6 +209,7 @@ export class Boss extends Enemy {
     }
     const wasStunned = this.brain.stunned;
     for (const step of this.brain.update(ms, this.sense())) this.begin(step);
+    this.untouchable = this.brain.untouchable;
     if (this.brain.stunned) {
       this.slow(ms);
     } else if (this.brain.step) {
@@ -214,17 +232,23 @@ export class Boss extends Enemy {
 
   private wake(): void {
     this.awake = true;
-    const lines = STORY.bosses[this.id].intro;
-    const text = this.shadow ? STORY.shadow.wakes : `${this.displayName}: “${lines.join(' ')}”`;
-    bus.emit('toast', { text });
-    bus.emit('boss:hp', { name: this.displayName, hp: this.hp, max: this.maxHp });
+    if (this.role === 'shadow') bus.emit('toast', { text: STORY.shadow.wakes });
+    else this.say(STORY.bosses[this.id].intro.join(' '));
+    this.showHp();
     this.scene.cameras.main.shake(260, 0.006);
   }
 
-  private sense(): BossSense {
+  protected say(line: string): void {
+    bus.emit('toast', { text: `${this.displayName}: “${line}”` });
+  }
+
+  protected showHp(): void {
+    bus.emit('boss:hp', { name: this.displayName, hp: Math.max(0, this.hp), max: this.maxHp });
+  }
+
+  protected sense(): BossSense {
     const hero = this.game.player.body;
     const dx = this.heroDx;
-    this.bats = this.bats.filter((bat) => bat.alive);
     return {
       distance: Math.abs(dx),
       close: Math.abs(dx) < this.def.close,
@@ -233,15 +257,16 @@ export class Boss extends Enemy {
       grounded: this.body.blocked.down,
       end: this.arenaEnd(this.dir),
       wounded: this.wounded,
-      canSummon:
-        this.id === 'haradhon' && this.wounded && this.summonIn <= 0 && this.bats.length < BATS.max,
+      canSummon: false,
+      guarded: false,
+      blind: [],
     };
   }
 
   /* ------------------------------------------------------------ steps */
 
   /** A step starts: strike a pose, take off, or land the hit. */
-  private begin(step: BossStep): void {
+  protected begin(step: BossStep): void {
     const warning = step.do === 'warn';
     const ghosts = warning && step.ghosts;
     this.mark.setVisible(warning).setTexture(ghosts ? 'warning-ghosts' : 'warning');
@@ -284,8 +309,13 @@ export class Boss extends Enemy {
       case 'strike':
         this.strike(step.attack, step.wave);
         break;
-      case 'summon':
-        this.summon();
+      case 'appear':
+        this.face(this.heroDx);
+        this.fade(1, step.ms);
+        break;
+      case 'reel':
+        this.playRow('hurt');
+        this.scene.cameras.main.shake(320, 0.008);
         break;
       case 'stunned':
         this.setVelocityX(-this.dir * 160); // bounces off the wall
@@ -296,7 +326,7 @@ export class Boss extends Enemy {
   }
 
   /** What a step does on every frame. */
-  private act(step: BossStep, ms: number, time: number): void {
+  protected act(step: BossStep, ms: number, time: number): void {
     switch (step.do) {
       case 'stalk':
         this.walk(ms);
@@ -319,6 +349,7 @@ export class Boss extends Enemy {
       case 'dive':
         break;
       case 'rest':
+      case 'appear':
         this.stand(ms);
         break;
       default:
@@ -340,13 +371,19 @@ export class Boss extends Enemy {
     return this.body.blocked.down;
   }
 
-  private face(dx: number): void {
+  protected face(dx: number): void {
     this.dir = dx < 0 ? -1 : 1;
     this.setFlipX(this.dir < 0);
   }
 
-  private playRow(anim: 'idle' | 'run' | 'jump' | 'fall' | 'hurt'): void {
+  protected playRow(anim: 'idle' | 'run' | 'jump' | 'fall' | 'hurt'): void {
     this.play(this.anim(anim), true);
+  }
+
+  protected fade(alpha: number, ms: number): void {
+    this.scene.tweens.killTweensOf(this);
+    if (ms > 0) this.scene.tweens.add({ targets: this, alpha, duration: ms });
+    else this.setAlpha(alpha);
   }
 
   private get friction(): number {
@@ -379,11 +416,16 @@ export class Boss extends Enemy {
   private float(time: number): void {
     this.face(this.heroDx);
     const x = this.insideArena(this.game.player.body.center.x + Math.sin(time / 600) * 120);
-    const feet = this.arena.floor - (this.def.hover ?? 0) + Math.sin(time / 300) * 10;
-    this.body.velocity
-      .set((x - this.body.center.x) * 1.8, (feet - this.body.bottom) * 3)
-      .limit(FLOAT_SPEED);
+    this.flyTo(x, (this.def.hover ?? 0) - Math.sin(time / 300) * 10);
     this.playRow('fall');
+  }
+
+  /** Fly towards `x`, with his feet `up` px above the ground, slower as he gets there. */
+  protected flyTo(x: number, up: number): void {
+    const { center, bottom } = this.body;
+    this.body.velocity
+      .set((x - center.x) * 1.8, (this.arena.floor - up - bottom) * 3)
+      .limit(FLOAT_SPEED);
   }
 
   /** Where a leap from here would bring him down: in front of the hero, if he can jump that far. */
@@ -463,7 +505,7 @@ export class Boss extends Enemy {
   }
 
   /** Shows where the attack he warns of, or is making, will land. */
-  private showZone(): void {
+  protected showZone(): void {
     const { step, ahead, time } = this.brain;
     const warning = step?.do === 'warn';
     const attack = warning ? ahead[0] : step;
@@ -528,17 +570,6 @@ export class Boss extends Enemy {
     }
   }
 
-  /** Refill to BATS.max. They carry no coins, or the fight would be a coin farm. */
-  private summon(): void {
-    this.summonIn = BATS.everyMs;
-    bus.emit('toast', { text: 'Haradhon: “Rise, my lost sons!”' });
-    for (const offset of [-140, 140].slice(this.bats.length)) {
-      const bat = new Bat(this.game, this.x + offset, this.arena.floor - BATS.height);
-      bat.drop = 0;
-      this.bats.push(bat);
-    }
-  }
-
   /* ------------------------------------------------------------ arena */
 
   /** What ends the arena on side `dir`, if he is touching it. */
@@ -548,9 +579,22 @@ export class Boss extends Enemy {
     return this.body.right >= right - 2 ? rightEnd : null;
   }
 
-  private insideArena(x: number): number {
+  protected insideArena(x: number): number {
     const room = this.body.halfWidth;
     return clamp(x, this.arena.left + room, this.arena.right - room);
+  }
+
+  /** Put him on the ground at `x`, standing still. */
+  protected standAt(x: number): void {
+    this.body.reset(x, this.standingY);
+    // Until the next physics step, reset() ignores where the body sits in the drawing.
+    this.body.updateFromGameObject();
+  }
+
+  /** Where the middle of his drawing is when he stands on the ground. */
+  private get standingY(): number {
+    const { feet, frame } = this.def.sheet;
+    return this.arena.floor - (feet - frame.height / 2) * BOSS_SCALE;
   }
 
   /** Walls stop him by themselves; stop him at a drop too. */
@@ -567,7 +611,7 @@ export class Boss extends Enemy {
     const wasWounded = this.wounded;
     const killed = super.hit(damage, fromX);
     if (!killed && !wasWounded && this.wounded) this.scene.cameras.main.shake(320, 0.008);
-    bus.emit('boss:hp', { name: this.displayName, hp: Math.max(0, this.hp), max: this.maxHp });
+    this.showHp();
     return killed;
   }
 
@@ -581,7 +625,7 @@ export class Boss extends Enemy {
     this.playRow('hurt');
   }
 
-  /** Defeated: he falls where he is, and the curse leaves with its bats and spirits. */
+  /** Defeated: he falls where he is, and the curse leaves with its spirits. */
   override kill(): void {
     if (!this.alive) return;
     this.alive = false;
@@ -589,7 +633,6 @@ export class Boss extends Enemy {
     this.aura.setVisible(false);
     this.zone.setVisible(false);
     for (const wave of this.waves) wave.destroy();
-    for (const bat of this.bats) bat.kill();
     this.body.setAllowGravity(true);
     this.setVelocity(0, 0);
     this.clearTint();
@@ -604,6 +647,7 @@ export class Boss extends Enemy {
       onComplete: () => this.destroy(),
     });
     this.scene.cameras.main.shake(400, 0.01);
-    bus.emit('boss:defeated', { id: this.id, shadow: this.shadow });
+    if (this.role === 'summoned') return;
+    bus.emit('boss:defeated', { id: this.id, shadow: this.role === 'shadow' });
   }
 }

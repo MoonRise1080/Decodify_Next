@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BOSS_LOOKS, BOSS_SCALE, BOSSES, scaledHp, type BossId } from '@/content/bosses';
+import { BOSS_LOOKS, BOSS_SCALE, bossHp, BOSSES, scaledHp, type BossId } from '@/content/bosses';
 
 /** Width and height of a PNG, from its header. */
 function pngSize(file: string): { width: number; height: number } {
@@ -70,6 +70,16 @@ describe('health that follows the hero’s damage', () => {
     expect(scaledHp(32, 1)).toBe(32);
     expect(scaledHp(32, 2)).toBe(48);
     expect(scaledHp(32, 4.5)).toBe(88);
+  });
+
+  it('is that of Haradhon and of the shadows on return visits, not of the sons or his helpers', () => {
+    expect([1.5, 4.5].map((damage) => bossHp('haradhon', 'boss', damage))).toEqual([70, 154]);
+    for (const id of ['son1', 'son2', 'son3'] as const) {
+      const { hp } = BOSSES[id];
+      expect(bossHp(id, 'shadow', 1)).toBe(hp * 2);
+      expect(bossHp(id, 'shadow', 2)).toBe(hp * 3);
+      for (const role of ['boss', 'summoned'] as const) expect(bossHp(id, role, 4.5)).toBe(hp);
+    }
   });
 
   it('makes every upgrade shorten the fight', () => {

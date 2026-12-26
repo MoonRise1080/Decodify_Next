@@ -7,7 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
  * boss and rescuing the villager returns to the Hub with the next portal open, that
  * his shadow waits in the cleared level and gives a gem,
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
- * and can be beaten, and that a bat pauses after its swoop — all without a runtime error.
+ * and can be beaten, that Haradhon calls his sons and strikes from the dark first, and
+ * that a bat pauses after its swoop — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -181,9 +182,7 @@ test.describe('bosses and bats', () => {
     ['thicket', 'Youngest Son'],
     ['keep', 'Haradhon'],
   ] as const) {
-    test(`${boss} waits, warns, hits the hero, stays in his arena and can be beaten`, async ({
-      page,
-    }) => {
+    test(`${boss} waits, warns, hits the hero and stays in his arena`, async ({ page }) => {
       const errors = collectErrors(page);
       await enterLevel(page, level);
 
@@ -238,15 +237,74 @@ test.describe('bosses and bats', () => {
       });
       expect(place).toEqual({ inside: true, aboveGround: true, lost: 1 });
 
-      await page.evaluate(() => {
-        const { boss } = window as { boss?: any };
-        boss.hit(boss.hp, boss.x);
-      });
-      // He falls, fades and is gone.
-      await page.waitForFunction(() => !(window as { boss?: any }).boss.active);
+      // One blow ends a son: he falls, fades and is gone. Haradhon has a test of his own.
+      if (level !== 'keep') {
+        await page.evaluate(() => {
+          const { boss } = window as { boss?: any };
+          boss.hit(boss.hp, boss.x);
+        });
+        await page.waitForFunction(() => !(window as { boss?: any }).boss.active);
+      }
       expect(errors, errors.join('\n')).toEqual([]);
     });
   }
+
+  test('Haradhon calls his sons in order and strikes from the dark before he falls', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const errors = collectErrors(page);
+    await enterLevel(page, 'keep');
+
+    // The hero stands still and cannot die, and each blow is far stronger than any real one.
+    await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const enemies = [...scene.groups.enemies.getChildren()];
+      const boss = enemies.find((enemy: any) => enemy.maxHp);
+      for (const enemy of enemies) if (enemy !== boss) enemy.destroy();
+      const { player } = scene;
+      const floor = boss.arena.floor;
+      player.body.reset(boss.x - 250, floor - (player.body.bottom - player.y) - 1);
+
+      const fight = { marks: [], sons: [], lowest: 999, strikes: 0, hurt: 0, lit: true };
+      Object.assign(window, { boss, fight });
+      scene.damagePlayer = () => fight.hurt++;
+      let step: any;
+      let called: any;
+      scene.events.on('update', () => {
+        const { brain, phases, son } = boss;
+        const marks = fight.marks as number[];
+        const sons = fight.sons as unknown[];
+        if (phases.begun > marks.length) marks.push(+(boss.hp / boss.maxHp).toFixed(2));
+        if (son !== called) sons.push([son.id, son.maxHp]);
+        called = son;
+        if (brain.step?.do === 'watch') {
+          fight.lowest = Math.min(fight.lowest, floor - boss.body.bottom);
+        }
+        if (brain.step !== step && brain.step?.do === 'strike' && boss.dark) fight.strikes++;
+        step = brain.step;
+        fight.lit = !boss.darkness?.shade.visible;
+        const target = son?.alive ? son : boss;
+        if (target.alive && !boss.dark) target.hit(1000, player.x);
+      });
+    });
+    await page.waitForFunction(() => !(window as { boss?: any }).boss.active, undefined, {
+      timeout: 60_000,
+    });
+
+    const fight = await page.evaluate(() => (window as { fight?: any }).fight);
+    expect(fight.marks).toEqual([0.75, 0.5, 0.25, 0.1]);
+    expect(fight.sons).toEqual([
+      ['son1', 16],
+      ['son2', 18],
+      ['son3', 18],
+    ]);
+    expect(fight.lowest, 'above a jump with the highest blow').toBeGreaterThan(211);
+    expect(fight.strikes).toBe(3);
+    expect(fight.hurt).toBeGreaterThan(0);
+    expect(fight.lit).toBe(true);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
 
   test('a bat hangs still after its swoop', async ({ page }) => {
     const errors = collectErrors(page);

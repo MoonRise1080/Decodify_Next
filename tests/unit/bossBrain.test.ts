@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { BOSSES, type BossId } from '@/content/bosses';
-import { BossBrain, type BossPlan, type BossSense, type BossStep } from '@/systems/BossBrain';
+import type { BossPhase } from '@/systems/BossPhases';
+import {
+  BossBrain,
+  type BossPlan,
+  type BossSense,
+  type BossStep,
+  type BrainOptions,
+} from '@/systems/BossBrain';
 
 const STEP = 1000 / 60;
 const IDS = Object.keys(BOSSES) as BossId[];
@@ -15,6 +22,8 @@ const OPEN: BossSense = {
   end: null,
   wounded: false,
   canSummon: false,
+  guarded: false,
+  blind: [],
 };
 const NEAR: BossSense = { ...OPEN, distance: 70, close: true, ahead: 70 };
 
@@ -23,9 +32,9 @@ interface Started {
   step: BossStep;
 }
 
-function brainOf(id: BossId, pace = 1): BossBrain {
+function brainOf(id: BossId, options: BrainOptions = {}): BossBrain {
   const { plan, attacks, hover } = BOSSES[id];
-  return new BossBrain(plan, attacks, hover ? 'float' : 'stalk', pace);
+  return new BossBrain(plan, attacks, { gait: hover ? 'float' : 'stalk', ...options });
 }
 
 /** Play `ms` of a fight. `see` gets the step being played and how long it has lasted. */
@@ -212,7 +221,7 @@ describe('BossBrain', () => {
 
   it('attacks faster at a higher pace, but leaves the same openings', () => {
     const lengths = (pace: number) => {
-      const started = play(brainOf('son1', pace), 20_000, flying(NEAR));
+      const started = play(brainOf('son1', { pace }), 20_000, flying(NEAR));
       const length = (what: BossStep['do']) => {
         const i = started.findIndex(({ step }) => step.do === what);
         return started[i + 1]!.at - started[i]!.at;
@@ -222,6 +231,77 @@ describe('BossBrain', () => {
     const [normal, fast] = [lengths(1), lengths(1.25)];
     expect(fast.warn / normal.warn).toBeCloseTo(1 / 1.25, 1);
     expect(fast.rest).toBeCloseTo(normal.rest, 0);
+  });
+
+  it('drops what he is doing when interrupted', () => {
+    const brain = script({ do: 'charge', ms: 900, past: 80, atHero: [] });
+    for (let i = 0; i < 200 && brain.step?.do !== 'charge'; i++) brain.update(STEP, OPEN);
+    brain.interrupt([{ do: 'warn', pose: 'attack1', ms: 300 }]);
+    expect(names(play(brain, 1000, () => OPEN)).slice(0, 2)).toEqual(['warn', 'rest']);
+  });
+
+  describe('Haradhon’s answers', () => {
+    const [eldest, , , last] = BOSSES.haradhon.phases!;
+
+    /** Play an answer, and note at every step whether anything can touch him. */
+    const answer = (
+      { answer: steps }: BossPhase,
+      ms: number,
+      see: (step: BossStep | null, elapsed: number) => BossSense,
+      random?: () => number,
+    ) => {
+      const brain = brainOf('haradhon', { random });
+      brain.update(STEP, NEAR);
+      brain.interrupt(steps);
+      const touch: Record<string, boolean> = {};
+      const started = play(brain, ms, (step, elapsed) => {
+        if (step) touch[step.do] = !brain.untouchable;
+        return see(step, elapsed);
+      });
+      return { started, touch };
+    };
+
+    it('hangs out of reach until the shadow is beaten, and is open once he has landed', () => {
+      const { started, touch } = answer(eldest!, 14_000, (step, elapsed) => ({
+        ...OPEN,
+        guarded: step?.do === 'call' || (step?.do === 'watch' && elapsed < 8000),
+        grounded: step?.do === 'land' && elapsed > 700,
+      }));
+      const steps = names(started).slice(0, 6);
+      expect(steps).toEqual(['reel', 'rise', 'call', 'watch', 'land', 'rest']);
+      expect(started[4]!.at - started[3]!.at).toBeCloseTo(8000, -2);
+      expect(touch).toMatchObject({
+        reel: false,
+        rise: false,
+        call: false,
+        watch: false,
+        land: false,
+      });
+      expect(touch.rest).toBe(true);
+    });
+
+    it('strikes three times from the dark, and cannot be touched while he is gone', () => {
+      const { started, touch } = answer(last!, 12_000, () => NEAR);
+      const blow = ['lurk', 'warn', 'swing', 'strike'];
+      const expected = ['reel', 'dark', ...blow, ...blow, ...blow, 'light', 'rest'];
+      expect(names(started).slice(0, expected.length)).toEqual(expected);
+      expect(touch).toMatchObject({ dark: false, lurk: false, warn: true, strike: true });
+    });
+
+    it('stays gone in the dark for a random time', () => {
+      const gone = (chance: number) => {
+        const { started } = answer(
+          last!,
+          3000,
+          () => NEAR,
+          () => chance,
+        );
+        return started[3]!.at - started[2]!.at;
+      };
+      expect(gone(0)).toBeCloseTo(400, -2);
+      expect(gone(0.5)).toBeCloseTo(850, -2);
+      expect(gone(1)).toBeCloseTo(1300, -2);
+    });
   });
 
   it('only follows a hero who is far away', () => {
@@ -284,7 +364,9 @@ describe('boss moves', () => {
   /** Every situation a boss can plan in. */
   const SITUATIONS = [OPEN, NEAR].flatMap((base) =>
     [false, true].flatMap((wounded) =>
-      [false, true].map((grounded) => ({ ...base, wounded, grounded })),
+      [false, true].flatMap((grounded) =>
+        [[], ['attack1' as const]].map((blind) => ({ ...base, wounded, grounded, blind })),
+      ),
     ),
   );
 
@@ -394,5 +476,15 @@ describe('boss moves', () => {
       );
     expect(calls(false)).toBe(false);
     expect(calls(true)).toBe(true);
+  });
+
+  it('Haradhon puts out the light only when he may, for each attack he is ready to make', () => {
+    const inTheDark = (blind: BossSense['blind']) =>
+      move('haradhon', { blind }).flatMap((step) => (step.do === 'swing' ? [step.attack] : []));
+    const lightsOut = [0, 1, 2, 3].map((turn) => move('haradhon', OPEN, turn)[0]!.do === 'dark');
+    expect(lightsOut).toEqual([false, false, false, false]);
+    expect(move('haradhon', { blind: ['attack1'] })[0]).toMatchObject({ do: 'dark' });
+    expect(inTheDark(['attack1'])).toEqual(['attack1']);
+    expect(inTheDark(['attack1', 'attack3'])).toEqual(['attack1', 'attack3']);
   });
 });

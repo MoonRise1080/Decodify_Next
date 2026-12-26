@@ -1,5 +1,6 @@
 import { STORY } from '@/content/story';
 import type { BossPlan, BossSense, BossStep, Wave } from '@/systems/BossBrain';
+import type { BossPhase } from '@/systems/BossPhases';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -71,6 +72,8 @@ export interface BossDef {
   };
   attacks: Partial<Record<AttackId, BossAttack>>;
   plan: BossPlan;
+  /** Marks of his health where the fight changes, from high to low. */
+  phases?: BossPhase[];
 }
 
 /** How large the art is drawn. The bosses stand almost twice as tall as the hero (44 px). */
@@ -86,9 +89,22 @@ const SHADOW_IDS: ShadowId[] = ['son1', 'son2', 'son3'];
  */
 export const SHADOW = { health: 2, pace: 1.25 };
 
+/**
+ * `boss` is the man himself, `shadow` his stronger shadow on a return visit, and `summoned` a
+ * shadow that Haradhon calls, no stronger than the man was.
+ */
+export type BossRole = 'boss' | 'shadow' | 'summoned';
+
 /** Health grows half as fast as the hero's damage, so upgrades help but never kill in one combo. */
 export function scaledHp(hp: number, heroDamage: number): number {
   return Math.round(hp * (1 + (heroDamage - 1) / 2));
+}
+
+/** The first fight with a son comes before most upgrades, so his health is fixed. */
+export function bossHp(id: BossId, role: BossRole, heroDamage: number): number {
+  const { hp } = BOSSES[id];
+  if (role === 'shadow') return scaledHp(hp * SHADOW.health, heroDamage);
+  return id === 'haradhon' ? scaledHp(hp, heroDamage) : hp;
 }
 
 const warn = (pose: BossAnim, ms: number, ghosts = false): BossStep => ({
@@ -114,6 +130,34 @@ const back = (see: BossSense, pose: BossAnim): BossStep[] =>
  */
 const rest = (ms: number): BossStep => ({ do: 'rest', ms });
 const stalk = (ms: number): BossStep => ({ do: 'stalk', ms });
+const reel: BossStep = { do: 'reel', ms: 250 };
+/** Haradhon leaves the fight to the shadow of a son, and comes back when it is beaten. */
+const callSon = (son: ShadowId): BossStep[] => [
+  reel,
+  { do: 'rise', ms: 900 },
+  { do: 'call', son, ms: 900 },
+  { do: 'watch' },
+  { do: 'land' },
+  rest(1300),
+  stalk(600),
+];
+/**
+ * Haradhon puts out the light and vanishes. Each attack comes from right beside the hero, on
+ * either side, and only the mark shows where. The warning is shorter than in the light.
+ */
+const fromTheDark = (attacks: readonly AttackId[]): BossStep[] => [
+  { do: 'dark', ms: 800 },
+  ...attacks.flatMap((attack): BossStep[] => [
+    { do: 'lurk', min: 400, max: 1300 },
+    warn(attack, 450),
+    swing(attack),
+  ]),
+  { do: 'light' },
+  rest(2000),
+  stalk(600),
+];
+const ONE_FROM_THE_DARK: AttackId[] = ['attack1'];
+const THREE_FROM_THE_DARK: AttackId[] = ['attack1', 'attack1', 'attack3'];
 
 export const BOSSES: Record<BossId, BossDef> = {
   /**
@@ -313,11 +357,12 @@ export const BOSSES: Record<BossId, BossDef> = {
 
   /**
    * Haradhon: a three-swing combo up close, and between combos his sons' leap and charge in turns.
-   * Wounded, he charges twice and calls bats.
+   * Wounded, he charges twice. At each mark of his health he calls a son's shadow, and after the
+   * last one he attacks from the dark. He calls bats only between the second and the third.
    */
   haradhon: {
     name: STORY.levels.castle.boss,
-    hp: 36,
+    hp: 56, // grows with the hero's damage: 70 at damage level 2, 154 at level 8
     damage: 2,
     walk: 130,
     close: 96,
@@ -367,7 +412,14 @@ export const BOSSES: Record<BossId, BossDef> = {
         hitbox: { reach: 70, back: 8, height: 92 },
       },
     },
+    phases: [
+      { at: 0.75, answer: callSon('son1') },
+      { at: 0.5, answer: callSon('son2'), bats: 2 },
+      { at: 0.25, answer: callSon('son3'), blind: ONE_FROM_THE_DARK },
+      { at: 0.1, answer: [reel, ...fromTheDark(THREE_FROM_THE_DARK)], blind: THREE_FROM_THE_DARK },
+    ],
     plan: (see, turn) => {
+      if (see.blind.length > 0) return fromTheDark(see.blind);
       if (see.canSummon) return [warn('attack3', 600), { do: 'summon' }, rest(500), stalk(500)];
       if (see.close && turn % 2 === 0) {
         return [
