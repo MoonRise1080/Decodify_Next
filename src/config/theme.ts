@@ -97,15 +97,26 @@ export const THEMES: Record<ThemeName, Theme> = {
       { key: 'bg-thicket-near', y: -180, scroll: 0.62 },
     ],
   },
-  /** Level 4: Haradhon's Keep. */
+  /**
+   * Level 4: Haradhon's Keep, the way up to the castle in the snow, under a red evening. Pale towards
+   * the horizon, so that the enemies stand out. Also the backdrop of the title.
+   */
   castle: {
     sky: 0x1c0f1e,
     hillFar: 0x3a1f33,
     hillNear: 0x4f2a3c,
     cloud: 0x8a3b4c,
-    accent: 0xff5a5a,
-    bg: 'bg-castle',
+    accent: 0xcfe2f2, // the snow
     dark: true,
+    ground: 'ground-snow',
+    layers: [
+      { key: 'bg-keep-sky', y: 0, scroll: 0 },
+      { key: 'bg-keep-clouds', y: 60, scroll: 0.04 },
+      { key: 'bg-keep-mountains', y: 128, scroll: 0.08 },
+      { key: 'bg-keep-far', y: 269, scroll: 0.2 },
+      { key: 'bg-keep-wood', y: 304, scroll: 0.42 },
+      { key: 'bg-keep-near', y: 256, scroll: 0.62 },
+    ],
   },
 };
 

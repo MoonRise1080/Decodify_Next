@@ -5,6 +5,7 @@ import { Boss } from '@/entities/bosses/Boss';
 import { Haradhon } from '@/entities/bosses/Haradhon';
 import { Captive } from '@/entities/Captive';
 import { Bat, Mimic, PassingBat, Rat, Slime } from '@/entities/enemies/Creatures';
+import { createDecor } from '@/entities/Decor';
 import { Gem } from '@/entities/Gem';
 import { Portal } from '@/entities/Portal';
 import { getLevel } from '@/levels/worlds';
@@ -21,6 +22,11 @@ registerEntity('enemy.bat', (scene, spec) =>
 registerEntity('enemy.mimic', (scene, spec) => new Mimic(scene, spec.x, spec.y));
 
 registerEntity('gem', (scene, spec) => new Gem(scene, spec.x, spec.y));
+
+// `{ "type": "decor", "kind": "torch" }`: any `decor-<kind>` in config/assets.ts.
+registerEntity('decor', (scene, spec) =>
+  createDecor(scene, spec.x, spec.y, String(spec.kind ?? '')),
+);
 
 for (const id of Object.keys(BOSSES) as BossId[]) {
   registerEntity(`boss.${id}`, (scene, spec) =>

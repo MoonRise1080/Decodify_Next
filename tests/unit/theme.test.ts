@@ -15,15 +15,15 @@ const fileOf = (key: string) => {
 };
 
 describe('painted backgrounds', () => {
-  it('has the Ghat, the Grove and the Thicket', () => {
+  it('has all four stages', () => {
     const names = layered.map(({ name }) => name);
-    expect(names).toEqual(expect.arrayContaining(['water', 'grove', 'thicket']));
+    expect(names).toEqual(expect.arrayContaining(['water', 'grove', 'thicket', 'castle']));
   });
 
   it('has the ground and the leaves its themes ask for', () => {
     const themes = Object.values(THEMES);
     const grounds = themes.flatMap(({ ground }) => (ground ? [ground, `${ground}-platform`] : []));
-    expect(grounds).toContain('ground-autumn');
+    expect(grounds).toEqual(expect.arrayContaining(['ground-autumn', 'ground-snow']));
     if (themes.some(({ leaves }) => leaves)) grounds.push('leaves');
     for (const key of grounds) expect(fileOf(key), key).toBeDefined();
   });

@@ -35,6 +35,12 @@ export const ASSET_MANIFEST: AssetEntry[] = [
     file: 'tiles/ground-autumn-platform.png',
     frame: { width: 32, height: 32 },
   },
+  { key: 'ground-snow', file: 'tiles/ground-snow.png', frame: { width: 32, height: 32 } },
+  {
+    key: 'ground-snow-platform',
+    file: 'tiles/ground-snow-platform.png',
+    frame: { width: 32, height: 32 },
+  },
   { key: 'leaves', file: 'tiles/leaves.png', frame: { width: 8, height: 8 } },
   { key: 'platform', file: 'tiles/raft.png' },
   // Frames 0-19 are the moving surface, frame 20 is the water below it.
@@ -58,7 +64,20 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'bg-thicket-far', file: 'backgrounds/thicket/far.png' },
   { key: 'bg-thicket-wood', file: 'backgrounds/thicket/wood.png' },
   { key: 'bg-thicket-near', file: 'backgrounds/thicket/near.png' },
-  { key: 'bg-castle', file: 'backgrounds/castle.png' },
+  // Layers of the Keep, also behind the title.
+  { key: 'bg-keep-sky', file: 'backgrounds/keep/sky.png' },
+  { key: 'bg-keep-clouds', file: 'backgrounds/keep/clouds.png' },
+  { key: 'bg-keep-mountains', file: 'backgrounds/keep/mountains.png' },
+  { key: 'bg-keep-far', file: 'backgrounds/keep/far.png' },
+  { key: 'bg-keep-wood', file: 'backgrounds/keep/wood.png' },
+  { key: 'bg-keep-near', file: 'backgrounds/keep/near.png' },
+  // What stands along the walk to Haradhon (entities/Decor.ts). No placeholders.
+  { key: 'decor-torch', file: 'decor/torch.png', frame: { width: 32, height: 32 } },
+  { key: 'decor-angel', file: 'decor/angel.png' },
+  { key: 'decor-statue', file: 'decor/statue.png' },
+  { key: 'decor-grave1', file: 'decor/grave1.png' },
+  { key: 'decor-grave2', file: 'decor/grave2.png' },
+  { key: 'decor-grave3', file: 'decor/grave3.png' },
   { key: 'bg-hub', file: 'backgrounds/hub.png' },
   // Shops-open copy of the Hub's middle screen. No placeholder: only drawn when
   // the file exists. Composed from the GandalfHardcore pack (see config/hub.ts).

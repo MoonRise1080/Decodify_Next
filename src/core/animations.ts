@@ -5,6 +5,9 @@ import type { PlayerSpec } from '@/content/player';
 /** The water sheet: `surface` frames of moving water, then the still water below it. */
 export const WATER = { key: 'water', anim: 'water-flow', surface: 20, deepFrame: 20 } as const;
 
+/** What stands around in a stage (entities/Decor.ts). The torch burns, the rest are single pictures. */
+export const DECOR = { torch: 'decor-torch', torchFrames: 6 } as const;
+
 /**
  * Animation definitions, built from the player spec so that swapping the hero
  * sheet is a data change rather than a code change.
@@ -55,6 +58,14 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
       frame,
     }));
     create(scene, WATER.anim, surface, 10, -1);
+  }
+
+  if (scene.textures.exists(DECOR.torch)) {
+    const flame = Array.from({ length: DECOR.torchFrames }, (_, frame) => ({
+      key: DECOR.torch,
+      frame,
+    }));
+    create(scene, DECOR.torch, flame, 10, -1);
   }
 }
 
