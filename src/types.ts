@@ -80,6 +80,10 @@ export interface Theme {
   bgWorld?: boolean;
   /** Draw stars / motes when the sky is dark. */
   dark?: boolean;
+  /** Its own ground tiles instead of `ground`; the thin platforms are `<ground>-platform`. */
+  ground?: string;
+  /** Leaves in the wind, and behind the feet of a hero who runs (systems/Leaves.ts). */
+  leaves?: boolean;
 }
 
 /** Payloads for the global event bus. Add your own events here. */

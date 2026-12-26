@@ -29,6 +29,13 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   // Ground of the stages, one frame per arrangement of neighbours (see systems/ground.ts).
   { key: 'ground', file: 'tiles/ground.png', frame: { width: 32, height: 32 } },
   { key: 'ground-platform', file: 'tiles/ground-platform.png', frame: { width: 32, height: 32 } },
+  { key: 'ground-autumn', file: 'tiles/ground-autumn.png', frame: { width: 32, height: 32 } },
+  {
+    key: 'ground-autumn-platform',
+    file: 'tiles/ground-autumn-platform.png',
+    frame: { width: 32, height: 32 },
+  },
+  { key: 'leaves', file: 'tiles/leaves.png', frame: { width: 8, height: 8 } },
   { key: 'platform', file: 'tiles/raft.png' },
   // Frames 0-19 are the moving surface, frame 20 is the water below it.
   { key: 'water', file: 'tiles/water.png', frame: { width: 32, height: 32 } },
@@ -39,7 +46,13 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'bg-ghat-bank', file: 'backgrounds/ghat/bank.png' },
   { key: 'bg-ghat-river', file: 'backgrounds/ghat/river.png' },
   { key: 'bg-ghat-near', file: 'backgrounds/ghat/near.png' },
-  { key: 'bg-grove', file: 'backgrounds/grove.png' },
+  // Layers of the Grove.
+  { key: 'bg-grove-sky', file: 'backgrounds/grove/sky.png' },
+  { key: 'bg-grove-clouds', file: 'backgrounds/grove/clouds.png' },
+  { key: 'bg-grove-mountains', file: 'backgrounds/grove/mountains.png' },
+  { key: 'bg-grove-far', file: 'backgrounds/grove/far.png' },
+  { key: 'bg-grove-wood', file: 'backgrounds/grove/wood.png' },
+  { key: 'bg-grove-near', file: 'backgrounds/grove/near.png' },
   { key: 'bg-thicket', file: 'backgrounds/thicket.png' },
   { key: 'bg-castle', file: 'backgrounds/castle.png' },
   { key: 'bg-hub', file: 'backgrounds/hub.png' },

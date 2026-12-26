@@ -26,6 +26,7 @@ import type { Captive } from '@/entities/Captive';
 import { Gem } from '@/entities/Gem';
 import { Darkness } from '@/systems/Darkness';
 import { HubShops } from '@/systems/HubShops';
+import { Leaves } from '@/systems/Leaves';
 import { revisitLevel } from '@/systems/Revisit';
 import { run } from '@/systems/RunState';
 
@@ -72,6 +73,7 @@ export class GameScene extends Phaser.Scene {
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
   private darkness?: Darkness;
+  private leaves?: Leaves;
   private hubShops?: HubShops;
   private safe = { x: 0, y: 0 };
   private nextSafeAt = 0;
@@ -149,6 +151,7 @@ export class GameScene extends Phaser.Scene {
 
     this.setupCamera();
     this.setupCollisions();
+    this.leaves = theme.leaves ? new Leaves(this) : undefined;
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id, hint: def.hint });
@@ -194,6 +197,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
     this.darkness?.update();
+    this.leaves?.update(delta);
     if (!this.hubShops?.update()) this.updatePortals();
     this.updateCaptives();
     this.trackSafeGround(time);

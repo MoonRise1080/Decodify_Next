@@ -58,14 +58,26 @@ export const THEMES: Record<ThemeName, Theme> = {
       { key: 'bg-ghat-near', y: 295, scroll: 0.5 },
     ],
   },
-  /** Level 2: The Pale Grove (light forest). */
+  /**
+   * Level 2: The Pale Grove, on a pale and windy autumn day. Made for running: its near trees pass
+   * faster than anything in the other stages.
+   */
   grove: {
-    sky: 0x9fd6b0,
-    hillFar: 0x6fb07a,
-    hillNear: 0x4a8f55,
-    cloud: 0xf2fbe8,
-    accent: 0xd8f27a,
-    bg: 'bg-grove',
+    sky: 0xf1e5c9,
+    hillFar: 0xcfc09a,
+    hillNear: 0xb9683a,
+    cloud: 0xfffaf0,
+    accent: 0xd89a3a,
+    ground: 'ground-autumn',
+    leaves: true,
+    layers: [
+      { key: 'bg-grove-sky', y: 0, scroll: 0 },
+      { key: 'bg-grove-clouds', y: 92, scroll: 0.04 },
+      { key: 'bg-grove-mountains', y: 186, scroll: 0.08 },
+      { key: 'bg-grove-far', y: 251, scroll: 0.2 },
+      { key: 'bg-grove-wood', y: 230, scroll: 0.42 },
+      { key: 'bg-grove-near', y: 231, scroll: 0.7 },
+    ],
   },
   /** Level 3: The Black Thicket (deep forest). */
   thicket: {

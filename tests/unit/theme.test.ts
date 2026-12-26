@@ -8,9 +8,24 @@ const layered = Object.entries(THEMES).flatMap(([name, { layers }]) =>
   layers ? [{ name, layers }] : [],
 );
 
+/** The file of an entry in the manifest, or undefined if one of the two is missing. */
+const fileOf = (key: string) => {
+  const path = `src/assets/${ASSET_MANIFEST.find((entry) => entry.key === key)?.file}`;
+  return existsSync(path) ? path : undefined;
+};
+
 describe('painted backgrounds', () => {
-  it('has the Ghat', () => {
-    expect(layered.map(({ name }) => name)).toContain('water');
+  it('has the Ghat and the Grove', () => {
+    const names = layered.map(({ name }) => name);
+    expect(names).toEqual(expect.arrayContaining(['water', 'grove']));
+  });
+
+  it('has the ground and the leaves its themes ask for', () => {
+    const themes = Object.values(THEMES);
+    const grounds = themes.flatMap(({ ground }) => (ground ? [ground, `${ground}-platform`] : []));
+    expect(grounds).toContain('ground-autumn');
+    if (themes.some(({ leaves }) => leaves)) grounds.push('leaves');
+    for (const key of grounds) expect(fileOf(key), key).toBeDefined();
   });
 
   // One missing file and the whole stage falls back to shapes, without an error.
@@ -19,10 +34,9 @@ describe('painted backgrounds', () => {
     ({ layers }) => {
       let covered = 0; // every row of the screen from the top down to here has a picture
       for (const { key, y } of layers) {
-        const file = ASSET_MANIFEST.find((entry) => entry.key === key)?.file;
-        const path = `src/assets/${file}`;
-        expect(existsSync(path), `${key}: ${path}`).toBe(true);
-        const height = readFileSync(path).readUInt32BE(20); // in the header of a PNG
+        const path = fileOf(key);
+        expect(path, key).toBeDefined();
+        const height = readFileSync(path!).readUInt32BE(20); // in the header of a PNG
         if (y <= covered) covered = Math.max(covered, y + height);
       }
       expect(covered).toBeGreaterThan(HUB.floorY);
