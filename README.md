@@ -69,9 +69,9 @@ To test any world in seconds: **Title → `L` → `U` → pick a card**.
 | # | Level (id) | Setting and mechanic | Enemies | Boss | Caged villager |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued |
-| I | The Drowned Ghat (`ghat`) | River banks; cursed water pits burn on touch; moving raft | Slime, Rat | **Eldest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
+| I | The Drowned Ghat (`ghat`) | River banks; cursed water pits burn on touch; moving raft | Slime, Rat | **Youngest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
 | II | The Pale Grove (`grove`) | Light forest; springs to the canopy, spike pits, moving platform | Rat, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge |
-| III | The Black Thicket (`thicket`) | Deep forest in darkness: you only see a circle of light around the hero; thorn pits | Bat, Slime, Rat, Mimic | **Youngest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut |
+| III | The Black Thicket (`thicket`) | Deep forest in darkness: you only see a circle of light around the hero; thorn pits | Bat, Slime, Rat, Mimic | **Eldest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut |
 | IV | Haradhon's Keep (`keep`) | Castle; spike pits, moving platforms, chests that bite | Mimic, Rat, Bat | **Haradhon, Vessel of the Curse** (crowned king: three-swing combos, and his sons' leap and charge; calls their shadows, then strikes from the dark) | none: ending scene |
 
 The two starter levels were replaced by these five.
@@ -102,9 +102,9 @@ The two starter levels were replaced by these five.
   - **Your answer:** step out of the glow or dodge, and jump over a charge or a ghost. A boss who charges into a wall is stunned.
   - **Opening:** after each attack he stands still long enough for a combo.
   - **Your hits** stun him for a moment and push him back. That delays his attack but does not cancel it, and nothing stops a leap, dive or charge once it has begun.
-  - **Below half HP** each gets a new move: the Eldest's cut sends a ghost along the ground, the Middle Son charges twice, the Youngest slams his staff for a ghost each way, and Haradhon charges twice.
+  - **Below half HP** each gets a new move: the Youngest's cut sends a ghost along the ground, the Middle Son charges twice, the Eldest slams his staff for a ghost each way, and Haradhon charges twice.
 - **Haradhon's last stand.** His health grows with your damage upgrades, at half the rate. At 75, 50, 25 and 10% of it something new happens, and no blow can skip it.
-  - **At 75, 50 and 25%** he rises out of reach, see-through, and calls the shadow of a son: the Eldest, then the Middle Son, then the Youngest, each as strong as the first time you met. Beat it and Haradhon comes back down, open for a moment. After the second shadow he also calls bats.
+  - **At 75, 50 and 25%** he rises out of reach, see-through, and calls the shadow of a son: the Youngest, then the Middle Son, then the Eldest, each as strong as the first time you met, with a little more health if you bought damage. Meanwhile his own HP bar waits at the top of the screen. Beat it and Haradhon comes back down, open for a moment. After the second shadow he also calls bats.
   - **After the third shadow** he puts out the light from time to time. You only see a small circle around the hero, and Haradhon is gone until his mark shows where he will strike. It is quick and there is no glow: dodge. Then the light returns.
   - **At 10%** he strikes from the dark three times in a row.
 - **New hazards.** Two new tile kinds, `water` and `thorns`. Hazards and pits cost 1 HP and put you back on the last safe ground.
@@ -138,7 +138,7 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | :--- | :--- | :--- |
 | Hero: fire knight | *Elementals: Fire Knight* (free version 1.1), itch.io | Free pack licence; repacked into one sheet |
 | Enemies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
-| Bosses: Eldest, Middle and Youngest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2*, and the shadows are recoloured from the same sheets | CC0 (licence file in each pack) |
+| Bosses: Youngest, Middle and Eldest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2*, and the shadows are recoloured from the same sheets | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
 | Village hub art, and the ground of the levels | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tile is cut from that image | Use in games allowed; redistributing the raw files is not, so only the composed image and that cut ship |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |

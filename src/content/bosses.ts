@@ -91,7 +91,8 @@ export const SHADOW = { health: 2, pace: 1.25 };
 
 /**
  * `boss` is the man himself, `shadow` his stronger shadow on a return visit, and `summoned` a
- * shadow that Haradhon calls, no stronger than the man was.
+ * shadow that Haradhon calls: as strong as the man was, with more health for a hero who bought
+ * damage.
  */
 export type BossRole = 'boss' | 'shadow' | 'summoned';
 
@@ -100,10 +101,19 @@ export function scaledHp(hp: number, heroDamage: number): number {
   return Math.round(hp * (1 + (heroDamage - 1) / 2));
 }
 
+/**
+ * The sons Haradhon calls have their old health, and `growth` of it more for each point of damage
+ * above `from`: what the hero has when he reaches the Keep without having bought any.
+ */
+const SUMMONED = { from: 1.5, growth: 0.25 };
+
 /** The first fight with a son comes before most upgrades, so his health is fixed. */
 export function bossHp(id: BossId, role: BossRole, heroDamage: number): number {
   const { hp } = BOSSES[id];
   if (role === 'shadow') return scaledHp(hp * SHADOW.health, heroDamage);
+  if (role === 'summoned') {
+    return Math.round(hp * (1 + SUMMONED.growth * Math.max(0, heroDamage - SUMMONED.from)));
+  }
   return id === 'haradhon' ? scaledHp(hp, heroDamage) : hp;
 }
 
@@ -161,7 +171,7 @@ const THREE_FROM_THE_DARK: AttackId[] = ['attack1', 'attack1', 'attack3'];
 
 export const BOSSES: Record<BossId, BossDef> = {
   /**
-   * Eldest Son: slashes, and every third move is a leaping cut. From afar he always leaps.
+   * Youngest Son: slashes, and every third move is a leaping cut. From afar he always leaps.
    * Wounded, he leaps every second move, and the cut sends a shockwave.
    */
   son1: {
@@ -298,7 +308,7 @@ export const BOSSES: Record<BossId, BossDef> = {
   },
 
   /**
-   * Youngest Son: floats out of reach, dives, and must then stand for a moment.
+   * Eldest Son: floats out of reach, dives, and must then stand for a moment.
    * Wounded, he slams his staff on landing and sends a shockwave each way.
    */
   son3: {

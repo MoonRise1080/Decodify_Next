@@ -177,9 +177,9 @@ test.describe('bosses and bats', () => {
   test.describe.configure({ mode: 'parallel' });
 
   for (const [level, boss] of [
-    ['ghat', 'Eldest Son'],
+    ['ghat', 'Youngest Son'],
     ['grove', 'Middle Son'],
-    ['thicket', 'Youngest Son'],
+    ['thicket', 'Eldest Son'],
     ['keep', 'Haradhon'],
   ] as const) {
     test(`${boss} waits, warns, hits the hero and stays in his arena`, async ({ page }) => {
@@ -266,7 +266,18 @@ test.describe('bosses and bats', () => {
       const floor = boss.arena.floor;
       player.body.reset(boss.x - 250, floor - (player.body.bottom - player.y) - 1);
 
-      const fight = { marks: [], sons: [], lowest: 999, strikes: 0, hurt: 0, lit: true };
+      const hud = scene.scene.get('Hud');
+      const bars = () =>
+        [hud.waitingBar, hud.bossBar].map(({ box, name }: any) => (box.visible ? name.text : ''));
+      const fight = {
+        marks: [],
+        sons: [],
+        bars: [],
+        lowest: 999,
+        strikes: 0,
+        hurt: 0,
+        lit: true,
+      };
       Object.assign(window, { boss, fight });
       scene.damagePlayer = () => fight.hurt++;
       let step: any;
@@ -275,9 +286,11 @@ test.describe('bosses and bats', () => {
         const { brain, phases, son } = boss;
         const marks = fight.marks as number[];
         const sons = fight.sons as unknown[];
+        const shown = fight.bars as unknown[];
         if (phases.begun > marks.length) marks.push(+(boss.hp / boss.maxHp).toFixed(2));
         if (son !== called) sons.push([son.id, son.maxHp]);
         called = son;
+        if (brain.step !== step && ['call', 'rest'].includes(brain.step?.do)) shown.push(bars());
         if (brain.step?.do === 'watch') {
           fight.lowest = Math.min(fight.lowest, floor - boss.body.bottom);
         }
@@ -298,6 +311,16 @@ test.describe('bosses and bats', () => {
       ['son1', 16],
       ['son2', 18],
       ['son3', 18],
+    ]);
+    const alone = ['', 'Haradhon, Vessel of the Curse'];
+    const behind = (son: string) => ['Haradhon, Vessel of the Curse', `Shadow of the ${son} Son`];
+    expect(fight.bars.slice(0, 6), 'his own bar at the top while a son fights').toEqual([
+      behind('Youngest'),
+      alone,
+      behind('Middle'),
+      alone,
+      behind('Eldest'),
+      alone,
     ]);
     expect(fight.lowest, 'above a jump with the highest blow').toBeGreaterThan(211);
     expect(fight.strikes).toBe(3);

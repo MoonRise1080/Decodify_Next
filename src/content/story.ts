@@ -13,9 +13,9 @@ export const STORY = {
   },
 
   levels: {
-    water: { name: 'The Drowned Ghat', boss: 'Eldest Son, the Drowned' },
+    water: { name: 'The Drowned Ghat', boss: 'Youngest Son, the Drowned' },
     grove: { name: 'The Pale Grove', boss: 'Middle Son, the Hollow' },
-    thicket: { name: 'The Black Thicket', boss: 'Youngest Son, the Thorned' },
+    thicket: { name: 'The Black Thicket', boss: 'Eldest Son, the Thorned' },
     castle: { name: "Haradhon's Keep", boss: 'Haradhon, Vessel of the Curse' },
   },
 
@@ -43,23 +43,23 @@ export const STORY = {
   bosses: {
     son1: {
       intro: ['Father… the water is so cold.', 'STAY BACK. The river keeps what it takes.'],
-      freed: 'The demon leaves the eldest son. He breathes again.',
+      freed: 'The demon leaves the youngest son. He breathes again.',
     },
     son2: {
       intro: ['Brother? No…', 'The grove is hollow, and so am I.'],
       freed: 'The middle son wakes beneath the pale trees.',
     },
     son3: {
-      intro: ['I was the youngest.', 'The thorns grew where my heart was.'],
-      freed: 'The thorns wither. The youngest son is free.',
+      intro: ['I was the eldest.', 'The thorns grew where my heart was.'],
+      freed: 'The thorns wither. The eldest son is free.',
     },
     haradhon: {
       intro: ['Ten sons. Ten graves.', 'You cannot break what I have become.'],
       /** He calls the shadow of a son. */
       calls: {
-        son1: 'Eldest. Stand between us once more.',
+        son1: 'Little one… forgive me.',
         son2: 'My second. The grove has no peace for you either.',
-        son3: 'Little one… forgive me.',
+        son3: 'Eldest. Stand between us once more.',
       },
       bats: 'Rise, my lost sons!',
       /** The first time he puts out the light. */

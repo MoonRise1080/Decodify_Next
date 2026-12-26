@@ -241,7 +241,7 @@ describe('BossBrain', () => {
   });
 
   describe('Haradhon’s answers', () => {
-    const [eldest, , , last] = BOSSES.haradhon.phases!;
+    const [first, , , last] = BOSSES.haradhon.phases!;
 
     /** Play an answer, and note at every step whether anything can touch him. */
     const answer = (
@@ -262,7 +262,7 @@ describe('BossBrain', () => {
     };
 
     it('hangs out of reach until the shadow is beaten, and is open once he has landed', () => {
-      const { started, touch } = answer(eldest!, 14_000, (step, elapsed) => ({
+      const { started, touch } = answer(first!, 14_000, (step, elapsed) => ({
         ...OPEN,
         guarded: step?.do === 'call' || (step?.do === 'watch' && elapsed < 8000),
         grounded: step?.do === 'land' && elapsed > 700,
@@ -404,7 +404,7 @@ describe('boss moves', () => {
     }
   });
 
-  it('the Eldest leaps every third move up close, and every second one when wounded', () => {
+  it('the Youngest leaps every third move up close, and every second one when wounded', () => {
     const leaps = (wounded: boolean) =>
       [0, 1, 2, 3, 4, 5].map((turn) =>
         move('son1', { ...NEAR, wounded }, turn).some((step) => step.do === 'leap'),
@@ -413,7 +413,7 @@ describe('boss moves', () => {
     expect(leaps(true)).toEqual([false, true, false, true, false, true]);
   });
 
-  it('the Eldest’s leaping cut sends a shockwave only when he is wounded', () => {
+  it('the Youngest’s leaping cut sends a shockwave only when he is wounded', () => {
     const cut = (wounded: boolean) => move('son1', { wounded }).find((step) => step.do === 'swing');
     expect(cut(false)).toMatchObject({ wave: undefined });
     expect(cut(true)).toMatchObject({ wave: 'front' });
@@ -450,7 +450,7 @@ describe('boss moves', () => {
     expect(move('son2', OPEN, 1)[0]).toMatchObject({ do: 'warn' });
   });
 
-  it('the Youngest dives, and slams both ways when wounded', () => {
+  it('the Eldest dives, and slams both ways when wounded', () => {
     const air = { grounded: false };
     expect(move('son3', air).map((step) => step.do)).toEqual(['warn', 'dive']);
     const slam = move('son3', { ...air, wounded: true });
@@ -458,7 +458,7 @@ describe('boss moves', () => {
     expect(slam[3]).toMatchObject({ wave: 'both' });
   });
 
-  it('the Youngest swipes on taking off only at a hero who stayed close', () => {
+  it('the Eldest swipes on taking off only at a hero who stayed close', () => {
     expect(move('son3', OPEN).map((step) => step.do)).toEqual(['float']);
     expect(move('son3', NEAR).map((step) => step.do)).toEqual(['warn', 'swing', 'float']);
   });

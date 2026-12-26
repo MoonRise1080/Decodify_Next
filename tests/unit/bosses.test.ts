@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BOSS_LOOKS, BOSS_SCALE, bossHp, BOSSES, scaledHp, type BossId } from '@/content/bosses';
+import { RunState } from '@/systems/RunState';
 
 /** Width and height of a PNG, from its header. */
 function pngSize(file: string): { width: number; height: number } {
@@ -66,20 +67,33 @@ describe.each(Object.keys(BOSSES) as BossId[])('boss sheet of %s', (id) => {
 });
 
 describe('health that follows the hero’s damage', () => {
+  const SONS = ['son1', 'son2', 'son3'] as const;
+
   it('grows half as fast as the damage', () => {
     expect(scaledHp(32, 1)).toBe(32);
     expect(scaledHp(32, 2)).toBe(48);
     expect(scaledHp(32, 4.5)).toBe(88);
   });
 
-  it('is that of Haradhon and of the shadows on return visits, not of the sons or his helpers', () => {
+  it('is that of Haradhon and of the shadows on return visits, not of the sons themselves', () => {
     expect([1.5, 4.5].map((damage) => bossHp('haradhon', 'boss', damage))).toEqual([70, 154]);
-    for (const id of ['son1', 'son2', 'son3'] as const) {
+    for (const id of SONS) {
       const { hp } = BOSSES[id];
       expect(bossHp(id, 'shadow', 1)).toBe(hp * 2);
       expect(bossHp(id, 'shadow', 2)).toBe(hp * 3);
-      for (const role of ['boss', 'summoned'] as const) expect(bossHp(id, role, 4.5)).toBe(hp);
+      expect(bossHp(id, 'boss', 4.5)).toBe(hp);
     }
+  });
+
+  it('is, for the sons Haradhon calls, the one they had until the hero buys damage', () => {
+    const run = new RunState();
+    for (const level of ['ghat', 'grove', 'thicket'] as const) run.clearLevel(level);
+    for (const id of SONS) {
+      const { hp } = BOSSES[id];
+      for (const damage of [1, run.damage]) expect(bossHp(id, 'summoned', damage)).toBe(hp);
+    }
+    expect(SONS.map((id) => bossHp(id, 'summoned', 3))).toEqual([22, 25, 25]);
+    expect(SONS.map((id) => bossHp(id, 'summoned', 4.5))).toEqual([28, 32, 32]);
   });
 
   it('makes every upgrade shorten the fight', () => {

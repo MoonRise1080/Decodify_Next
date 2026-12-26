@@ -102,6 +102,7 @@ export class Haradhon extends Boss {
         this.dismissBats();
         this.fade(ALOFT.alpha, step.ms);
         this.playRow('jump');
+        this.showHp(true);
         playSfx(this.scene, 'sfx-teleport');
         break;
       case 'call':

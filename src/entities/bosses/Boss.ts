@@ -242,8 +242,10 @@ export class Boss extends Enemy {
     bus.emit('toast', { text: `${this.displayName}: “${line}”` });
   }
 
-  protected showHp(): void {
-    bus.emit('boss:hp', { name: this.displayName, hp: Math.max(0, this.hp), max: this.maxHp });
+  /** `waiting` while a shadow fights for him. */
+  protected showHp(waiting = false): void {
+    const hp = Math.max(0, this.hp);
+    bus.emit('boss:hp', { name: this.displayName, hp, max: this.maxHp, waiting });
   }
 
   protected sense(): BossSense {
@@ -606,6 +608,7 @@ export class Boss extends Enemy {
   /* ------------------------------------------------------------- hits */
 
   override hit(damage: number, fromX: number): boolean {
+    if (this.untouchable) return false;
     if (!this.awake) this.wake();
     this.quickHit = damage <= run.damage; // A, S and D multiply it
     const wasWounded = this.wounded;

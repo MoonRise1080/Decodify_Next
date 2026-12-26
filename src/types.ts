@@ -89,7 +89,8 @@ export interface GameEvents {
   toast: { text: string };
   /** HP, coins, gems or abilities changed (RunState). */
   'run:changed': Record<string, never>;
-  'boss:hp': { name: string; hp: number; max: number };
+  /** `waiting`: a shadow fights for him, so his bar makes room for the shadow's. */
+  'boss:hp': { name: string; hp: number; max: number; waiting?: boolean };
   'boss:defeated': { id: string; shadow: boolean };
   'tuning:changed': { key: string; value: number };
 }
