@@ -4,7 +4,7 @@ import { BOSSES, type BossId } from '@/content/bosses';
 import { Boss } from '@/entities/bosses/Boss';
 import { Haradhon } from '@/entities/bosses/Haradhon';
 import { Captive } from '@/entities/Captive';
-import { Bat, Mimic, Rat, Slime } from '@/entities/enemies/Creatures';
+import { Bat, Mimic, PassingBat, Rat, Slime } from '@/entities/enemies/Creatures';
 import { Gem } from '@/entities/Gem';
 import { Portal } from '@/entities/Portal';
 import { getLevel } from '@/levels/worlds';
@@ -14,7 +14,10 @@ import { STORY } from '@/content/story';
 
 registerEntity('enemy.slime', (scene, spec) => new Slime(scene, spec.x, spec.y));
 registerEntity('enemy.rat', (scene, spec) => new Rat(scene, spec.x, spec.y));
-registerEntity('enemy.bat', (scene, spec) => new Bat(scene, spec.x, spec.y));
+// `{ "type": "enemy.bat", "once": true }`: it swoops a single time and is gone.
+registerEntity('enemy.bat', (scene, spec) =>
+  spec.once ? new PassingBat(scene, spec.x, spec.y) : new Bat(scene, spec.x, spec.y),
+);
 registerEntity('enemy.mimic', (scene, spec) => new Mimic(scene, spec.x, spec.y));
 
 registerEntity('gem', (scene, spec) => new Gem(scene, spec.x, spec.y));

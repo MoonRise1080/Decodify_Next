@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
  * his shadow waits in the cleared level and gives a gem,
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
  * and can be beaten, that Haradhon calls his sons and strikes from the dark first, and
- * that a bat pauses after its swoop — all without a runtime error.
+ * that a bat pauses after its swoop, or is gone in the Thicket — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -358,6 +358,28 @@ test.describe('bosses and bats', () => {
       return { x: bat.x, y: bat.y };
     });
     expect(after).toEqual(before);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('a bat of the Thicket swoops through the hero once and is gone', async ({ page }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'thicket');
+    await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const enemies = [...scene.groups.enemies.getChildren()];
+      const bat = enemies.find((enemy: any) => enemy.texture.key === 'enemy-bat');
+      for (const enemy of enemies) if (enemy !== bat) enemy.destroy();
+      const { body } = scene.player;
+      body.reset(bat.x + 200, 480 - (body.bottom - scene.player.y) - 1);
+      const swoop = { from: bat.x, to: 0, hurt: 0 };
+      scene.damagePlayer = () => swoop.hurt++;
+      scene.events.on('update', () => bat.active && (swoop.to = bat.x));
+      Object.assign(window, { bat, swoop });
+    });
+    await page.waitForFunction(() => !(window as { bat?: any }).bat.active);
+    const { from, to, hurt } = await page.evaluate(() => (window as { swoop?: any }).swoop);
+    expect(to - from, 'flies on past the hero').toBeGreaterThan(230);
+    expect(hurt).toBeGreaterThan(0);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 });
