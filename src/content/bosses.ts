@@ -238,7 +238,7 @@ export const BOSSES: Record<BossId, BossDef> = {
    */
   son2: {
     name: STORY.levels.grove.boss,
-    hp: 18,
+    hp: 22,
     damage: 2,
     walk: 130,
     close: 84,
@@ -313,7 +313,7 @@ export const BOSSES: Record<BossId, BossDef> = {
    */
   son3: {
     name: STORY.levels.thicket.boss,
-    hp: 18,
+    hp: 24,
     damage: 2,
     walk: 0,
     close: 132,

@@ -92,8 +92,8 @@ describe('health that follows the hero’s damage', () => {
       const { hp } = BOSSES[id];
       for (const damage of [1, run.damage]) expect(bossHp(id, 'summoned', damage)).toBe(hp);
     }
-    expect(SONS.map((id) => bossHp(id, 'summoned', 3))).toEqual([22, 25, 25]);
-    expect(SONS.map((id) => bossHp(id, 'summoned', 4.5))).toEqual([28, 32, 32]);
+    expect(SONS.map((id) => bossHp(id, 'summoned', 3))).toEqual([22, 30, 33]);
+    expect(SONS.map((id) => bossHp(id, 'summoned', 4.5))).toEqual([28, 39, 42]);
   });
 
   it('makes every upgrade shorten the fight', () => {

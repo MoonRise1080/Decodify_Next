@@ -31,17 +31,16 @@ import { approach, clamp } from '@/utils/math';
 
 /** He waits this far in front of the cage he guards, px. */
 const GUARD_GAP = 100;
+/** A hit stuns him for `stun` ms and pushes him `push` px away from the hero. */
+const HIT = { stun: 250, push: 16 };
 /**
- * What each attack of the hero's combo does to him: stuns him for `stun` ms and pushes him `push`
- * px away. A, S and D also cancel his swing (BossBrain.cancel). S holds him in place until D
- * lands, 1.0 s later if it is pressed in time, and D throws him back.
+ * S and D do more in a combo that broke his attack (BossBrain.cancel): S holds him in place until
+ * D lands, 1.0 s later if it is pressed in time, and D throws him back. By place in the combo.
  */
-const BLOWS = [
-  { stun: 250, push: 16 }, // Space
-  { stun: 250, push: 16 }, // A
-  { stun: 1200, push: 0 }, // S
-  { stun: 500, push: 150 }, // D
-] as const;
+const BREAKING: Record<number, typeof HIT> = {
+  2: { stun: 1200, push: 0 },
+  3: { stun: 500, push: 150 },
+};
 /** Space never pushes him farther than this, px, or A, which reaches 73 px, would miss after it. */
 const QUICK_REACH = 70;
 /** A leap lands `gap` px short of the hero, so the cut reaches him. */
@@ -106,6 +105,8 @@ export class Boss extends Enemy {
   private target = 0;
   private flightMs = 0;
   private takeOff = 0;
+  /** The hero's present combo broke his attack. */
+  private broken = false;
   private waves: Shockwave[] = [];
 
   constructor(
@@ -650,13 +651,18 @@ export class Boss extends Enemy {
     return killed;
   }
 
-  /** Stunned and pushed back, see BLOWS, unless he is already leaping, diving or charging. */
+  /**
+   * Stunned and pushed back, unless he is already leaping, diving or charging. A, S or D breaks
+   * an attack he shows a red area for; in his openings they are hits like any other.
+   */
   protected override onHurt(fromX: number, combo = 0): void {
+    if (combo <= 1) this.broken = false; // a new combo
     if (combo > 0 && this.canCancel) {
       this.brain.cancel();
       this.calmDown();
+      this.broken = true;
     }
-    const blow = BLOWS[combo] ?? BLOWS[0];
+    const blow = (this.broken && BREAKING[combo]) || HIT;
     if (!this.brain.stun(blow.stun)) return;
     const gap = Math.abs(this.heroDx) - this.body.halfWidth;
     const push = combo === 0 ? clamp(QUICK_REACH - gap, 0, blow.push) : blow.push;

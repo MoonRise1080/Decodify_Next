@@ -9,7 +9,7 @@ import { bossLine } from '@/systems/BossLines';
  * boss and rescuing the villager returns to the Hub with the next portal open, that
  * his shadow waits in the cleared level and gives a gem,
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
- * and can be beaten, that the hero's combo interrupts one, that the sons mock the hero for his deaths, that Haradhon calls
+ * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
  * his sons and strikes from the dark first, and that a bat pauses after its swoop, or
  * is gone in the Thicket — all without a runtime error.
  *
@@ -260,12 +260,10 @@ test.describe('bosses and bats', () => {
     });
   }
 
-  test('Space, A cancels a swing, S stuns the boss in place and D throws him back', async ({
-    page,
-  }) => {
-    const errors = collectErrors(page);
+  /** Space, A, S, D against the Youngest, during his warning or in his opening. */
+  async function comboAgainstBoss(page: Page, when: 'warning' | 'opening') {
     await enterLevel(page, 'ghat');
-    await page.evaluate(() => {
+    await page.evaluate((opening) => {
       const w = window as { __DECODIFY__?: any; boss?: any; blows?: any[] };
       const scene = w.__DECODIFY__.scene.getScene('Game');
       const enemies = [...scene.groups.enemies.getChildren()];
@@ -273,6 +271,11 @@ test.describe('bosses and bats', () => {
       for (const enemy of enemies) if (enemy !== boss) enemy.destroy();
       const { body } = scene.player;
       body.reset(boss.x - 60, boss.arena.floor - (body.bottom - scene.player.y) - 1);
+
+      if (opening) {
+        boss.wake();
+        boss.brain.interrupt([{ do: 'rest', ms: 60_000 }]);
+      }
 
       const press = (code: string, keyCode: number) => {
         for (const type of ['keydown', 'keyup']) {
@@ -293,7 +296,8 @@ test.describe('bosses and bats', () => {
       let pressed = 0;
       let { hp } = boss;
       scene.events.on('update', () => {
-        const ready = pressed === 0 ? boss.mark.visible : comboChain.inWindow;
+        const start = opening ? boss.brain.step?.do === 'rest' : boss.mark.visible;
+        const ready = pressed === 0 ? start : comboChain.inWindow;
         if (pressed < 4 && comboChain.step === pressed - 1 && ready) press(...keys[pressed++]!);
         if (boss.hp < hp) {
           const { stunLeft, swinging } = boss.brain;
@@ -302,14 +306,21 @@ test.describe('bosses and bats', () => {
         hp = boss.hp;
       });
       w.boss = boss;
-    });
+    }, when === 'opening');
 
     await page.waitForFunction(() => (window as { blows?: any[] }).blows?.length === 4);
     await page.waitForFunction(() => !(window as { boss?: any }).boss.brain.stunned);
-    const { blows, x, swung } = await page.evaluate(() => {
+    return page.evaluate(() => {
       const { boss, blows } = window as { boss?: any; blows?: any[] };
       return { blows: blows!, x: boss.body.center.x, swung: Boolean(boss.lastHitbox) };
     });
+  }
+
+  test('Space, A cancels a swing, S stuns the boss in place and D throws him back', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    const { blows, x, swung } = await comboAgainstBoss(page, 'warning');
     const [space, a, s, d] = blows;
     expect(space).toMatchObject({ swinging: true, mark: true });
     expect(a).toMatchObject({ swinging: false, mark: false });
@@ -317,6 +328,14 @@ test.describe('bosses and bats', () => {
     expect(Math.abs(d.x - s.x)).toBeLessThan(15); // D has already begun to throw him back
     expect(x - s.x).toBeGreaterThan(100);
     expect(swung).toBe(false);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('the same combo in his opening only hits him', async ({ page }) => {
+    const errors = collectErrors(page);
+    const { blows, x } = await comboAgainstBoss(page, 'opening');
+    for (const { stun } of blows) expect(stun).toBeLessThanOrEqual(250);
+    expect(x - blows[2].x).toBeLessThan(50); // the small push of S and of D
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
@@ -413,8 +432,8 @@ test.describe('bosses and bats', () => {
     expect(fight.marks).toEqual([0.75, 0.5, 0.25, 0.1]);
     expect(fight.sons).toEqual([
       ['son1', 16],
-      ['son2', 18],
-      ['son3', 18],
+      ['son2', 22],
+      ['son3', 24],
     ]);
     const alone = ['', 'Haradhon, Vessel of the Curse'];
     const behind = (son: string) => ['Haradhon, Vessel of the Curse', `Shadow of the ${son} Son`];
