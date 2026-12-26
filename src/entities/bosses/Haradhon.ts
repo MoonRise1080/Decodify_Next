@@ -154,8 +154,8 @@ export class Haradhon extends Boss {
   }
 
   /** In the dark only the mark gives him away. */
-  protected override showZone(): void {
-    if (!this.dark) super.showZone();
+  protected override get zoneShown(): boolean {
+    return !this.dark;
   }
 
   /** A spot `gap` px beside the hero: on the side he is on, or else on the side with room. */
@@ -167,8 +167,8 @@ export class Haradhon extends Boss {
 
   /* ---------------------------------------------------------- health */
 
-  override hit(damage: number, fromX: number): boolean {
-    const killed = super.hit(this.phases.limit(damage, this.hp), fromX);
+  override hit(damage: number, fromX: number, combo = 0): boolean {
+    const killed = super.hit(this.phases.limit(damage, this.hp), fromX, combo);
     const answer = killed ? null : this.phases.begin(this.hp);
     if (answer) this.brain.interrupt(answer);
     return killed;

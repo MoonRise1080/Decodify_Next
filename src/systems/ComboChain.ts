@@ -122,6 +122,12 @@ export class ComboChain {
     return this.pending.length;
   }
 
+  /** True from the moment `step` is the next attack to play until its hit lands. */
+  isComing(step: number): boolean {
+    if (this.activeAnim?.step === step) return !this.activeAnim.landed;
+    return this.pending[0] === step;
+  }
+
   /**
    * Process a key press at `time`.
    *

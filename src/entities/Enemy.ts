@@ -59,8 +59,9 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
    * Take a hit. Returns true when this hit killed the enemy.
    * A short grace window stops one swing from hitting twice. Keep it below the
    * quick attack's 160 ms impact, or a Space right after another hit is lost.
+   * `combo` is the hero's attack: 0 for Space, then 1, 2 and 3 for A, S and D.
    */
-  hit(damage: number, fromX: number): boolean {
+  hit(damage: number, fromX: number, combo = 0): boolean {
     if (!this.alive || this.untouchable || this.scene.time.now < this.hitUntil) return false;
     this.hitUntil = this.scene.time.now + 120;
     this.hp -= damage;
@@ -70,7 +71,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
     this.setTintFill(0xffffff);
     this.scene.time.delayedCall(80, () => this.active && this.clearTint());
-    this.onHurt(fromX);
+    this.onHurt(fromX, combo);
     return false;
   }
 
@@ -79,7 +80,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
    * its animation pauses for `stunMs`. Each hit restarts the stun. Override to
    * add behaviour, and call super to keep the stun.
    */
-  protected onHurt(_fromX: number): void {
+  protected onHurt(_fromX: number, _combo = 0): void {
     this.stunUntil = this.scene.time.now + this.stunMs;
     this.holdStill();
     if (this.anims.isPlaying) this.anims.pause();

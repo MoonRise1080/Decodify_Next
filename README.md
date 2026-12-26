@@ -102,7 +102,11 @@ The two starter levels were replaced by these five.
   - **Warning:** before every attack he holds his wind-up under a red mark, and a red glow on the ground shows exactly where the attack will land. An attack that sends ghosts along the ground has a violet ghost mark instead, and violet arrows show where they will run.
   - **Your answer:** step out of the glow or dodge, and jump over a charge or a ghost. A boss who charges into a wall is stunned.
   - **Opening:** after each attack he stands still long enough for a combo.
-  - **Your hits** stun him for a moment and push him back. That delays his attack but does not cancel it, and nothing stops a leap, dive or charge once it has begun.
+  - **Your hits** stun him for a moment and push him back. `Space` alone only delays his attack, but your combo interrupts him:
+    - `Space` → `A` cancels a swing at close range, the attack with the red area, and the rest of his combo. After that he leaps, dives or charges before he swings again.
+    - `Space` → `A` → `S` stuns him in place for 1.2s, long enough for `D`.
+    - `Space` → `A` → `S` → `D` throws him back.
+    - Nothing stops a leap, dive or charge once it has begun, or cancels Haradhon's blows from the dark.
   - **Below half HP** each gets a new move: the Youngest's cut sends a ghost along the ground, the Middle Son charges twice, the Eldest slams his staff for a ghost each way, and Haradhon charges twice.
 - **Haradhon's last stand.** His health grows with your damage upgrades, at half the rate. At 75, 50, 25 and 10% of it something new happens, and no blow can skip it.
   - **At 75, 50 and 25%** he rises out of reach, see-through, and calls the shadow of a son: the Youngest, then the Middle Son, then the Eldest, each as strong as the first time you met, with a little more health if you bought damage. Meanwhile his own HP bar waits at the top of the screen. Beat it and Haradhon comes back down, open for a moment. After the second shadow he also calls bats.

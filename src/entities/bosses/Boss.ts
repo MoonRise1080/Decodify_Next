@@ -19,6 +19,7 @@ import { bossAnimKey } from '@/core/creatures';
 import { bus } from '@/core/EventBus';
 import { STORY } from '@/content/story';
 import { Enemy } from '@/entities/Enemy';
+import { Hero } from '@/entities/Hero';
 import { GLOW_DEPTH, hurtHeroIn, Shockwave, WAVE } from '@/entities/bosses/attacks';
 import { HitZone } from '@/entities/bosses/HitZone';
 import type { GameScene } from '@/scenes/GameScene';
@@ -31,10 +32,18 @@ import { approach, clamp } from '@/utils/math';
 /** He waits this far in front of the cage he guards, px. */
 const GUARD_GAP = 100;
 /**
- * A hit stuns him for `ms` and pushes him `push` px away from the hero. A quick attack never
- * pushes him farther than `reach` px, or A, which reaches 73 px, would miss after it.
+ * What each attack of the hero's combo does to him: stuns him for `stun` ms and pushes him `push`
+ * px away. A, S and D also cancel his swing (BossBrain.cancel). S holds him in place until D
+ * lands, 1.0 s later if it is pressed in time, and D throws him back.
  */
-const STUN = { ms: 250, push: 16, reach: 70 };
+const BLOWS = [
+  { stun: 250, push: 16 }, // Space
+  { stun: 250, push: 16 }, // A
+  { stun: 1200, push: 0 }, // S
+  { stun: 500, push: 150 }, // D
+] as const;
+/** Space never pushes him farther than this, px, or A, which reaches 73 px, would miss after it. */
+const QUICK_REACH = 70;
 /** A leap lands `gap` px short of the hero, so the cut reaches him. */
 const LEAP = { up: 700, across: 430, gap: 60 };
 /** Springing away from the hero, px/s: a low hop backwards. */
@@ -97,8 +106,6 @@ export class Boss extends Enemy {
   private target = 0;
   private flightMs = 0;
   private takeOff = 0;
-  /** The latest hit was a quick attack (Space). */
-  private quickHit = false;
   private waves: Shockwave[] = [];
 
   constructor(
@@ -209,6 +216,10 @@ export class Boss extends Enemy {
       return;
     }
     const wasStunned = this.brain.stunned;
+    // Once Space has hit, he reels until A lands, or his swing would nearly always come first.
+    const { player } = this.game;
+    if (player instanceof Hero && player.followsUpOn(this) && this.canCancel)
+      this.brain.stun(ms + 1);
     for (const step of this.brain.update(ms, this.sense())) this.begin(step);
     this.untouchable = this.brain.untouchable;
     if (this.brain.stunned) {
@@ -218,7 +229,7 @@ export class Boss extends Enemy {
       this.act(this.brain.step, ms, time);
     }
     this.stayInArena();
-    this.showZone();
+    if (this.zoneShown) this.showZone();
   }
 
   /** Where he waits: by the cage if his arena has one, else where the map puts him. */
@@ -276,10 +287,11 @@ export class Boss extends Enemy {
   protected begin(step: BossStep): void {
     const warning = step.do === 'warn';
     const ghosts = warning && step.ghosts;
-    this.mark.setVisible(warning).setTexture(ghosts ? 'warning-ghosts' : 'warning');
-    const calm = this.wounded ? AURA.wounded : AURA.calm;
-    const alarm = ghosts ? AURA.ghosts : AURA.warning;
-    this.aura.setFillStyle(warning ? alarm : calm, warning || this.wounded ? 0.55 : 0.35);
+    this.calmDown();
+    if (warning) {
+      this.mark.setVisible(true).setTexture(ghosts ? 'warning-ghosts' : 'warning');
+      this.aura.setFillStyle(ghosts ? AURA.ghosts : AURA.warning, 0.55);
+    }
     if (this.def.hover) {
       const aloft = step.do === 'float' || step.do === 'dive' || (warning && !this.onGround);
       this.body.setAllowGravity(!aloft);
@@ -330,6 +342,12 @@ export class Boss extends Enemy {
         this.scene.cameras.main.shake(200, 0.009);
         break;
     }
+  }
+
+  /** No warning: hide the mark, and let the aura show only whether he is wounded. */
+  private calmDown(): void {
+    this.mark.setVisible(false);
+    this.aura.setFillStyle(this.wounded ? AURA.wounded : AURA.calm, this.wounded ? 0.55 : 0.35);
   }
 
   /** What a step does on every frame. */
@@ -511,8 +529,18 @@ export class Boss extends Enemy {
     return wave === 'both' ? [this.dir, -this.dir] : [this.dir];
   }
 
+  /** The hero sees where his attacks will land. */
+  protected get zoneShown(): boolean {
+    return true;
+  }
+
+  /** A, S and D cancel only what the red area warns of: swings, never from the dark. */
+  private get canCancel(): boolean {
+    return this.zoneShown && this.brain.swinging;
+  }
+
   /** Shows where the attack he warns of, or is making, will land. */
-  protected showZone(): void {
+  private showZone(): void {
     const { step, ahead, time } = this.brain;
     const warning = step?.do === 'warn';
     const attack = warning ? ahead[0] : step;
@@ -612,22 +640,26 @@ export class Boss extends Enemy {
 
   /* ------------------------------------------------------------- hits */
 
-  override hit(damage: number, fromX: number): boolean {
+  override hit(damage: number, fromX: number, combo = 0): boolean {
     if (this.untouchable) return false;
     if (!this.awake) this.wake();
-    this.quickHit = damage <= run.damage; // A, S and D multiply it
     const wasWounded = this.wounded;
-    const killed = super.hit(damage, fromX);
+    const killed = super.hit(damage, fromX, combo);
     if (!killed && !wasWounded && this.wounded) this.scene.cameras.main.shake(320, 0.008);
     this.showHp();
     return killed;
   }
 
-  /** Stunned for a moment and pushed back, unless he is already leaping, charging or swinging. */
-  protected override onHurt(fromX: number): void {
-    if (!this.brain.stun(STUN.ms)) return;
+  /** Stunned and pushed back, see BLOWS, unless he is already leaping, diving or charging. */
+  protected override onHurt(fromX: number, combo = 0): void {
+    if (combo > 0 && this.canCancel) {
+      this.brain.cancel();
+      this.calmDown();
+    }
+    const blow = BLOWS[combo] ?? BLOWS[0];
+    if (!this.brain.stun(blow.stun)) return;
     const gap = Math.abs(this.heroDx) - this.body.halfWidth;
-    const push = this.quickHit ? clamp(STUN.reach - gap, 0, STUN.push) : STUN.push;
+    const push = combo === 0 ? clamp(QUICK_REACH - gap, 0, blow.push) : blow.push;
     const speed = Math.sqrt(2 * this.friction * push); // he brakes to a stop after `push` px
     this.setVelocityX(this.x < fromX ? -speed : speed);
     this.playRow('hurt');

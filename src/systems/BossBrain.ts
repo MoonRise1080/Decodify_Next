@@ -37,7 +37,8 @@ export type BossStep =
   /** Spring away from the hero, to make room for a leap or a charge. */
   | { do: 'back'; pose: BossAnim; ms: number }
   /**
-   * Face the hero and hold a pose under the warning mark. A hit delays it, but never cancels it.
+   * Face the hero and hold a pose under the warning mark. A hit delays it; the hero's combo can
+   * cancel it if a swing comes next (see `cancel`).
    * `ghosts` shows the mark for shockwaves instead of the usual one.
    */
   | { do: 'warn'; pose: BossAnim; ms: number; ghosts?: boolean }
@@ -81,9 +82,11 @@ export type BossStep =
 
 /**
  * Chooses the next move. Called when the previous move is over; `turn` counts
- * the moves so far, for bosses that alternate.
+ * the moves so far, for bosses that alternate. `wary` after the hero cancelled his
+ * swing: now he must not fight hand to hand, or one combo after another would leave
+ * him no move at all.
  */
-export type BossPlan = (see: BossSense, turn: number) => BossStep[];
+export type BossPlan = (see: BossSense, turn: number, wary: boolean) => BossStep[];
 
 /** Farther than this he only follows: the hero is off the screen or has left the arena. */
 const FAR = 560;
@@ -101,6 +104,10 @@ const MAX_FLIGHT_MS = 2500;
 const UNSTOPPABLE = new Set<BossStep['do']>(['back', 'leap', 'dive', 'charge', 'swing']);
 /** Openings end on time even if he is stunned meanwhile, or hitting him could go on forever. */
 const OPENINGS = new Set<BossStep['do']>(['stalk', 'float', 'rest', 'stunned']);
+/** What hand-to-hand fighting is made of. */
+const HAND_TO_HAND = new Set<BossStep['do']>(['warn', 'swing', 'strike']);
+/** The hero's opening after cancelling a swing, ms: time for S to land after A. */
+const CANCELLED_MS = 1300;
 /** Nothing can touch him, and he touches nothing: he is out of reach, or not really there. */
 const UNTOUCHABLE = new Set<BossStep['do']>([
   'appear',
@@ -135,6 +142,8 @@ export class BossBrain {
   private flew = false;
   private turn = 0;
   private stunLeft = 0;
+  /** The hero cancelled his last swing. */
+  private wary = false;
   /** Drawn anew for every step. */
   private chance = 0;
   private readonly gait: 'stalk' | 'float';
@@ -179,8 +188,33 @@ export class BossBrain {
   stun(ms: number): boolean {
     if (this.current && UNSTOPPABLE.has(this.current.do)) return false;
     if (this.untouchable) return false;
-    this.stunLeft = ms;
+    this.stunLeft = Math.max(this.stunLeft, ms); // a light hit does not wake him from a heavy one
     return true;
+  }
+
+  /** He is swinging his weapon at the hero, or about to. Leaps, dives and charges are not swings. */
+  get swinging(): boolean {
+    if (!this.current || !HAND_TO_HAND.has(this.current.do)) return false;
+    return this.current.do === 'swing' || this.queue.slice(0, this.blows).some(isSwing);
+  }
+
+  /**
+   * The hero's combo breaks his swing, and the ones that would follow it. He goes straight to
+   * the opening after them. Returns false if there was no swing to cancel.
+   */
+  cancel(): boolean {
+    if (!this.swinging) return false;
+    this.queue.splice(0, this.blows);
+    if (this.queue[0]?.do !== 'rest') this.queue.unshift({ do: 'rest', ms: CANCELLED_MS });
+    this.current = null;
+    this.wary = true;
+    return true;
+  }
+
+  /** How many of the steps right after this one still belong to the same swings. */
+  private get blows(): number {
+    const end = this.queue.findIndex((step) => !HAND_TO_HAND.has(step.do));
+    return end < 0 ? this.queue.length : end;
   }
 
   /** Drop whatever he is doing or has planned, and do this instead. */
@@ -213,7 +247,11 @@ export class BossBrain {
 
   private next(see: BossSense): BossStep | null {
     if (this.queue.length === 0) {
-      this.queue = see.distance > FAR ? [{ do: this.gait, ms: 400 }] : this.plan(see, this.turn++);
+      if (see.distance > FAR) this.queue = [{ do: this.gait, ms: 400 }];
+      else {
+        this.queue = this.plan(see, this.turn++, this.wary);
+        this.wary = false;
+      }
     }
     const step = this.queue.shift() ?? null;
     if (step?.do === 'swing') {
@@ -260,6 +298,8 @@ export class BossBrain {
     }
   }
 }
+
+const isSwing = (step: BossStep) => step.do === 'swing';
 
 /** From the first frame after the wind-up to the frame where the weapon connects, ms. */
 export function swingMs(attack?: BossAttack): number {

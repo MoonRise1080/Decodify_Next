@@ -50,6 +50,9 @@ export class Hero extends Player {
   private dodgeReadyAt = 0;
   private nextGhostAt = 0;
 
+  /** Who the latest quick attack hit. */
+  private readonly quickHits = new Set<Enemy>();
+
   /** Last hit area, in world px (for debugging and tests). */
   lastHitbox?: Phaser.Geom.Rectangle;
 
@@ -82,6 +85,11 @@ export class Hero extends Player {
   get currentAttack(): string | null {
     if (!this.attacking) return null;
     return this.steps[this.comboChain.playingStep]?.name ?? null;
+  }
+
+  /** The quick attack hit `enemy`, and A is on its way: queued behind it or swinging. */
+  followsUpOn(enemy: Enemy): boolean {
+    return this.quickHits.has(enemy) && this.comboChain.isComing(1);
   }
 
   private get steps(): ComboStep[] {
@@ -206,7 +214,7 @@ export class Hero extends Player {
     if (update.hitSteps.length > 0 && !this.isStunned(time)) {
       for (const stepIndex of update.hitSteps) {
         const step = this.steps[stepIndex];
-        if (step) this.strike(step);
+        if (step) this.strike(step, stepIndex);
       }
     }
     for (const stepIndex of update.startedSteps) this.startStep(stepIndex);
@@ -226,6 +234,7 @@ export class Hero extends Player {
     const step = this.steps[index];
     if (!step) return;
 
+    if (index === 0) this.quickHits.clear();
     // Play the full swing+recover clip at its original frame rate.
     this.play({ key: comboAnimKey(index, 'full'), frameRate: step.frameRate });
     playSfx(this.scene, 'sfx-attack', 0.45);
@@ -242,7 +251,7 @@ export class Hero extends Player {
    * step. Damage = the step's damage (1, 2, 3, 4 along the combo) × the run's
    * damage ability (see GameScene.strikeEnemy). A hit stuns the enemy.
    */
-  private strike(step: ComboStep): void {
+  private strike(step: ComboStep, index: number): void {
     const { reach, back, height } = step.hitbox;
     const facing = this.flipX ? -1 : 1;
     const cx = this.body.center.x;
@@ -260,7 +269,8 @@ export class Hero extends Player {
       const box = new Phaser.Geom.Rectangle(b.x, b.y, b.width, b.height);
       if (!Phaser.Geom.Intersects.RectangleToRectangle(area, box)) continue;
       // HP, run damage ability, coin drops and bosses are handled by the scene.
-      game.strikeEnemy(enemy, step.damage);
+      if (index === 0) this.quickHits.add(enemy);
+      game.strikeEnemy(enemy, step.damage, index);
     }
   }
 }

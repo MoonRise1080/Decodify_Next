@@ -86,8 +86,8 @@ function playScript(
 }
 
 /** The first move a boss chooses after `turn` others, up to his rest. */
-function move(id: BossId, see: Partial<BossSense>, turn = 0): BossStep[] {
-  const steps = BOSSES[id].plan({ ...OPEN, ...see }, turn);
+function move(id: BossId, see: Partial<BossSense>, turn = 0, wary = false): BossStep[] {
+  const steps = BOSSES[id].plan({ ...OPEN, ...see }, turn, wary);
   const end = steps.findIndex((step) => step.do === 'rest');
   return end < 0 ? steps : steps.slice(0, end);
 }
@@ -304,6 +304,104 @@ describe('BossBrain', () => {
     });
   });
 
+  describe('interrupted by the hero’s combo', () => {
+    const swing: BossStep = { do: 'swing', attack: 'attack1' };
+    const mark = (ms: number): BossStep => ({ do: 'warn', pose: 'attack1', ms });
+    const rest: BossStep = { do: 'rest', ms: 1400 };
+
+    /** Plays `steps` until `ms`, cancels, and returns what he does after that. */
+    function cancelAt(ms: number, ...steps: BossStep[]) {
+      const brain = script(...steps);
+      const before = names(playScript(brain, ms, () => NEAR));
+      const cancelled = brain.cancel();
+      const after = names(playScript(brain, 5000, () => NEAR));
+      return { before, cancelled, after };
+    }
+
+    it('drops the swing he warns of and goes straight to his opening', () => {
+      const { before, cancelled, after } = cancelAt(300, mark(600), swing, rest);
+      expect(before).toEqual(['warn']);
+      expect(cancelled).toBe(true);
+      expect(after[0]).toBe('rest');
+      expect(after).not.toContain('swing');
+    });
+
+    it('drops the other swings of the same combo too, also between two of them', () => {
+      const combo = [mark(300), swing, mark(300), swing, rest];
+      expect(cancelAt(100, ...combo).after[0]).toBe('rest');
+      const between = cancelAt(400, ...combo);
+      expect(between.before.at(-1)).toBe('strike');
+      expect(between).toMatchObject({ cancelled: true });
+      expect(between.after[0]).toBe('rest');
+    });
+
+    it('gives an opening of 1.3 s if none would follow', () => {
+      const brain = script(mark(600), swing, { do: 'float', ms: 1300 });
+      playScript(brain, 300, () => NEAR);
+      expect(brain.cancel()).toBe(true);
+      expect(brain.ahead[0]).toEqual({ do: 'rest', ms: 1300 });
+    });
+
+    it.each<[string, BossStep]>([
+      ['leap', { do: 'leap', attack: 'attack2' }],
+      ['dive', { do: 'dive' }],
+      ['charge', { do: 'charge', ms: 1500, past: 80, atHero: [] }],
+      ['call for bats', { do: 'summon' }],
+    ])('does not cancel a %s, nor the warning of it', (_name, step) => {
+      const brain = script(mark(600), step, rest);
+      playScript(brain, 300, () => OPEN);
+      expect(brain.cancel()).toBe(false);
+      playScript(brain, 400, () => ({ ...OPEN, grounded: false }));
+      expect(brain.cancel()).toBe(false);
+    });
+
+    it('has nothing to cancel in his opening', () => {
+      expect(cancelAt(300, rest)).toMatchObject({ cancelled: false });
+    });
+
+    it.each(IDS)('%s does not swing again with his next move', (id) => {
+      for (const wounded of [false, true]) {
+        for (let turn = 0; turn < 12; turn++) {
+          const steps = move(id, { ...NEAR, wounded }, turn, true);
+          const first = steps.findIndex((step) => step.do === 'swing');
+          const upToSwing = first < 0 ? steps : steps.slice(0, first);
+          expect(
+            upToSwing.some(({ do: what }) => ['leap', 'dive', 'charge', 'float'].includes(what)),
+            `${id} turn ${turn}`,
+          ).toBe(true);
+        }
+      }
+    });
+
+    it('always gets to attack a hero who cancels every swing he can', () => {
+      for (const id of IDS) {
+        const brain = brainOf(id);
+        const see = flying(NEAR);
+        const attacks: number[] = [0];
+        let since = 0;
+        for (let now = 0; now < 60_000; now += STEP) {
+          for (const step of brain.update(STEP, see(brain.step, now - since))) {
+            since = now;
+            if (['leap', 'dive', 'charge'].includes(step.do)) attacks.push(now);
+          }
+          if (brain.cancel()) brain.stun(1200);
+        }
+        const waits = attacks.slice(1).map((at, i) => at - attacks[i]!);
+        expect(attacks.length, id).toBeGreaterThan(5);
+        expect(Math.max(...waits), id).toBeLessThan(10_000);
+      }
+    });
+  });
+
+  it('is not woken from a long stun by a short one', () => {
+    const brain = script({ do: 'warn', pose: 'attack1', ms: 600 });
+    brain.update(STEP, NEAR);
+    brain.stun(1200);
+    brain.stun(250);
+    for (let now = 0; now < 1100; now += STEP) brain.update(STEP, NEAR);
+    expect(brain.stunned).toBe(true);
+  });
+
   it('only follows a hero who is far away', () => {
     for (const id of IDS) {
       const far: BossSense = { ...OPEN, distance: 700, ahead: 700, grounded: id !== 'son3' };
@@ -373,7 +471,7 @@ describe('boss moves', () => {
   it.each(IDS)('%s warns before every attack', (id) => {
     for (const see of SITUATIONS) {
       for (let turn = 0; turn < 12; turn++) {
-        const steps = BOSSES[id].plan(see, turn);
+        const steps = BOSSES[id].plan(see, turn, false);
         steps.forEach((step, i) => {
           if (!ATTACKS.includes(step.do)) return;
           let before = steps[i - 1];
@@ -423,7 +521,7 @@ describe('boss moves', () => {
     for (const id of IDS) {
       for (const see of SITUATIONS) {
         for (let turn = 0; turn < 6; turn++) {
-          const steps = BOSSES[id].plan(see, turn);
+          const steps = BOSSES[id].plan(see, turn, false);
           steps.forEach((step, i) => {
             if (step.do !== 'warn') return;
             // What he warns of: everything up to the next warning.

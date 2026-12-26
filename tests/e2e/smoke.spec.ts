@@ -9,7 +9,7 @@ import { bossLine } from '@/systems/BossLines';
  * boss and rescuing the villager returns to the Hub with the next portal open, that
  * his shadow waits in the cleared level and gives a gem,
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
- * and can be beaten, that the sons mock the hero for his deaths, that Haradhon calls
+ * and can be beaten, that the hero's combo interrupts one, that the sons mock the hero for his deaths, that Haradhon calls
  * his sons and strikes from the dark first, and that a bat pauses after its swoop, or
  * is gone in the Thicket — all without a runtime error.
  *
@@ -259,6 +259,66 @@ test.describe('bosses and bats', () => {
       expect(errors, errors.join('\n')).toEqual([]);
     });
   }
+
+  test('Space, A cancels a swing, S stuns the boss in place and D throws him back', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'ghat');
+    await page.evaluate(() => {
+      const w = window as { __DECODIFY__?: any; boss?: any; blows?: any[] };
+      const scene = w.__DECODIFY__.scene.getScene('Game');
+      const enemies = [...scene.groups.enemies.getChildren()];
+      const boss = enemies.find((enemy: any) => enemy.maxHp);
+      for (const enemy of enemies) if (enemy !== boss) enemy.destroy();
+      const { body } = scene.player;
+      body.reset(boss.x - 60, boss.arena.floor - (body.bottom - scene.player.y) - 1);
+
+      const press = (code: string, keyCode: number) => {
+        for (const type of ['keydown', 'keyup']) {
+          const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true });
+          Object.defineProperty(event, 'keyCode', { get: () => keyCode });
+          window.dispatchEvent(event);
+        }
+      };
+      // Each key in its window, by the clock of the game, so a slow computer cannot miss one.
+      const keys: [string, number][] = [
+        ['Space', 32],
+        ['KeyA', 65],
+        ['KeyS', 83],
+        ['KeyD', 68],
+      ];
+      const blows: any[] = (w.blows = []);
+      const { comboChain } = scene.player;
+      let pressed = 0;
+      let { hp } = boss;
+      scene.events.on('update', () => {
+        const ready = pressed === 0 ? boss.mark.visible : comboChain.inWindow;
+        if (pressed < 4 && comboChain.step === pressed - 1 && ready) press(...keys[pressed++]!);
+        if (boss.hp < hp) {
+          const { stunLeft, swinging } = boss.brain;
+          blows.push({ stun: stunLeft, swinging, mark: boss.mark.visible, x: boss.body.center.x });
+        }
+        hp = boss.hp;
+      });
+      w.boss = boss;
+    });
+
+    await page.waitForFunction(() => (window as { blows?: any[] }).blows?.length === 4);
+    await page.waitForFunction(() => !(window as { boss?: any }).boss.brain.stunned);
+    const { blows, x, swung } = await page.evaluate(() => {
+      const { boss, blows } = window as { boss?: any; blows?: any[] };
+      return { blows: blows!, x: boss.body.center.x, swung: Boolean(boss.lastHitbox) };
+    });
+    const [space, a, s, d] = blows;
+    expect(space).toMatchObject({ swinging: true, mark: true });
+    expect(a).toMatchObject({ swinging: false, mark: false });
+    expect(s.stun).toBeGreaterThan(1000);
+    expect(Math.abs(d.x - s.x)).toBeLessThan(15); // D has already begun to throw him back
+    expect(x - s.x).toBeGreaterThan(100);
+    expect(swung).toBe(false);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
 
   test('the sons mock the hero for his deaths when he comes back', async ({ page }) => {
     const errors = collectErrors(page);

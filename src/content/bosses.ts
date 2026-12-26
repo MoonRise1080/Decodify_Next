@@ -216,9 +216,9 @@ export const BOSSES: Record<BossId, BossDef> = {
         hitbox: { reach: 70, back: 8, height: 76 },
       },
     },
-    plan: (see, turn) => {
+    plan: (see, turn, wary) => {
       const slashes = see.wounded ? 1 : 2;
-      if (see.close && turn % (slashes + 1) < slashes) {
+      if (see.close && !wary && turn % (slashes + 1) < slashes) {
         return [warn('attack1', 700), swing('attack1'), rest(1300), stalk(700)];
       }
       return [
@@ -285,8 +285,8 @@ export const BOSSES: Record<BossId, BossDef> = {
         lunge: 360,
       },
     },
-    plan: (see, turn) => {
-      if (see.close && turn % 2 === 0) {
+    plan: (see, turn, wary) => {
+      if (see.close && !wary && turn % 2 === 0) {
         return [
           warn('attack1', 550),
           swing('attack1'),
@@ -354,11 +354,11 @@ export const BOSSES: Record<BossId, BossDef> = {
         hitbox: { reach: 96, back: 10, height: 66 },
       },
     },
-    plan: (see) => {
+    plan: (see, _turn, wary) => {
       // On the ground his rest is over: strike if the hero stayed close, then take off.
       if (see.grounded) {
         const swipe = [warn('attack1', 600), swing('attack1')];
-        return [...(see.close ? swipe : []), { do: 'float', ms: 1300 }];
+        return [...(see.close && !wary ? swipe : []), { do: 'float', ms: 1300 }];
       }
       const slam = [warn('attack2', 420, true), swing('attack2', 'both')];
       return [warn('jump', 500), { do: 'dive' }, ...(see.wounded ? slam : []), rest(2000)];
@@ -428,10 +428,10 @@ export const BOSSES: Record<BossId, BossDef> = {
       { at: 0.25, answer: callSon('son3'), blind: ONE_FROM_THE_DARK },
       { at: 0.1, answer: [reel, ...fromTheDark(THREE_FROM_THE_DARK)], blind: THREE_FROM_THE_DARK },
     ],
-    plan: (see, turn) => {
+    plan: (see, turn, wary) => {
       if (see.blind.length > 0) return fromTheDark(see.blind);
       if (see.canSummon) return [warn('attack3', 600), { do: 'summon' }, rest(500), stalk(500)];
-      if (see.close && turn % 2 === 0) {
+      if (see.close && !wary && turn % 2 === 0) {
         return [
           warn('attack1', 520),
           swing('attack1'),

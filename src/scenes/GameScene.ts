@@ -297,9 +297,9 @@ export class GameScene extends Phaser.Scene {
    * The one place an enemy takes a hit from the hero's attacks.
    * Damage = `power` (the combo step's damage) × the run's damage ability.
    */
-  strikeEnemy(enemy: Enemy, power: number): void {
+  strikeEnemy(enemy: Enemy, power: number, combo = 0): void {
     if (!enemy.alive || enemy.untouchable) return;
-    const killed = enemy.hit(run.damage * power, this.player.x);
+    const killed = enemy.hit(run.damage * power, this.player.x, combo);
     this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffffff, killed ? 10 : 4);
     this.cameras.main.shake(60, 0.003);
     if (!killed) return;

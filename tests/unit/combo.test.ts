@@ -408,3 +408,32 @@ describe('ComboChain cancelToMove', () => {
     expect(c.update(440)).toEqual(NONE);
   });
 });
+
+describe('ComboChain isComing', () => {
+  it('is true for A from its key press until its hit, and only then', () => {
+    const c = chain();
+    c.press('space', 0);
+    c.update(250);
+    expect(c.isComing(1)).toBe(false);
+    c.press('a', 250);
+    expect(c.isComing(1)).toBe(true); // queued behind the quick attack
+    c.update(QUICK_MS + COMBO1_HIT - 10);
+    expect(c.isComing(1)).toBe(true); // swinging
+    c.update(QUICK_MS + COMBO1_HIT + 10);
+    expect(c.isComing(1)).toBe(false);
+  });
+
+  it('is over when A is dropped, or waits behind another quick attack', () => {
+    const c = chain();
+    c.press('space', 0);
+    c.update(250);
+    c.press('a', 250);
+    c.press('space', 260); // replaces A
+    expect(c.isComing(1)).toBe(false);
+    c.update(470);
+    c.press('a', 470);
+    expect(c.isComing(1)).toBe(true);
+    c.cancelToMove();
+    expect(c.isComing(1)).toBe(false);
+  });
+});
