@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { TUNING } from '@/config/physics';
 import { bus } from '@/core/EventBus';
 import { animKey, CREATURES, fitBody, type CreatureId } from '@/core/creatures';
 import { STORY } from '@/content/story';
 import { Enemy } from '@/entities/Enemy';
 import { Bat } from '@/entities/enemies/Creatures';
 import type { GameScene } from '@/scenes/GameScene';
+import { findArena, type Arena } from '@/systems/Arena';
 
 export type BossId = 'son1' | 'son2' | 'son3' | 'haradhon';
 type Pattern = 'hop' | 'charge' | 'swoop' | 'curse';
@@ -28,8 +30,14 @@ export const BOSSES: Record<BossId, BossDef> = {
   haradhon: { name: STORY.levels.castle.boss, art: 'mimic', scale: 3.2, hp: 40, contact: 2, pattern: 'curse', tint: 0xff6a6a },
 };
 
+/** A hop's take-off speed and top sideways speed, px/s. */
+const HOP = { up: 620, across: 260 };
+/** Haradhon keeps at most this many summoned bats alive. */
+const MAX_BATS = 2;
+
 /**
  * A boss: sleeps until the hero enters its arena, then runs its pattern.
+ * Walking bosses never leave the flat ground they start on (see systems/Arena).
  * Reports HP over the bus (`boss:hp`) and `boss:defeated` on death; the
  * GameScene frees the captive and opens the exit.
  */
@@ -45,6 +53,10 @@ export class Boss extends Enemy {
   private aura: Phaser.GameObjects.Ellipse;
   private nextSummon = 0;
   private useCharge = false;
+  private readonly arena: Arena;
+  /** True once the current hop has really left the ground. */
+  private airborne = false;
+  private bats: Bat[] = [];
 
   constructor(scene: GameScene, x: number, y: number, id: BossId) {
     const def = BOSSES[id];
@@ -71,6 +83,13 @@ export class Boss extends Enemy {
       this.homeY = y - 120;
       this.y = this.homeY;
     }
+
+    this.arena = findArena(
+      (px, py) => scene.level.isSolidAt(px, py),
+      x,
+      y,
+      art.body.h * def.scale,
+    );
 
     // Possession aura.
     this.aura = scene.add
@@ -128,8 +147,29 @@ export class Boss extends Enemy {
     return this.hp <= this.maxHp / 2 ? 0.65 : 1;
   }
 
+  /** Is he at the end of his arena on the side he faces? (Walls stop him by themselves.) */
+  private get atDrop(): boolean {
+    const { left, right, leftEnd, rightEnd } = this.arena;
+    return this.dir < 0
+      ? leftEnd === 'drop' && this.body.left <= left
+      : rightEnd === 'drop' && this.body.right >= right;
+  }
+
+  /** Sideways speed that lands a hop near the hero, inside the arena. */
+  private hopSpeed(dx: number): number {
+    const flight = (2 * HOP.up) / TUNING.gravity;
+    const wanted = Phaser.Math.Clamp(dx * 1.1, -HOP.across, HOP.across) * flight;
+    const { left, right } = this.arena;
+    const room = this.body.width / 2;
+    const x = this.body.center.x;
+    return (Phaser.Math.Clamp(x + wanted, left + room, right - room) - x) / flight;
+  }
+
   private hop(time: number, dx: number): void {
-    if (this.body.blocked.down) {
+    // On a fast screen a frame can pass without a physics step, and the boss is
+    // then still "on the ground" just after take-off. He lands only after flying.
+    if (!this.body.blocked.down) this.airborne = true;
+    if (this.body.blocked.down && (this.phase !== 'act' || this.airborne)) {
       if (this.phase === 'act') {
         this.phase = 'recover';
         this.setVelocityX(0);
@@ -141,7 +181,8 @@ export class Boss extends Enemy {
       }
       if (time > this.nextMove) {
         this.phase = 'act';
-        this.setVelocity(Phaser.Math.Clamp(dx * 1.1, -260, 260), -620);
+        this.airborne = false;
+        this.setVelocity(this.hopSpeed(dx), -HOP.up);
       }
     }
     this.setFlipX(dx < 0);
@@ -166,7 +207,8 @@ export class Boss extends Enemy {
     } else {
       this.setVelocityX(this.dir * 360);
       this.setFlipX(this.dir < 0);
-      if (this.body.blocked.left || this.body.blocked.right || time > this.nextMove) {
+      const wall = this.body.blocked.left || this.body.blocked.right;
+      if (wall || this.atDrop || time > this.nextMove) {
         this.phase = 'recover';
         this.setVelocityX(0);
         this.scene.cameras.main.shake(120, 0.005);
@@ -196,10 +238,15 @@ export class Boss extends Enemy {
     this.setFlipX(this.body.velocity.x < 0);
   }
 
+  /** Refill to MAX_BATS. They carry no coins, or the fight would be a coin farm. */
   private summon(): void {
+    this.bats = this.bats.filter((bat) => bat.alive);
+    if (this.bats.length >= MAX_BATS) return;
     bus.emit('toast', { text: 'Haradhon: “Rise, my lost sons!”' });
-    for (const offset of [-140, 140]) {
-      new Bat(this.game, this.x + offset, this.y - 140);
+    for (const offset of [-140, 140].slice(this.bats.length)) {
+      const bat = new Bat(this.game, this.x + offset, this.y - 140);
+      bat.drop = 0;
+      this.bats.push(bat);
     }
   }
 
