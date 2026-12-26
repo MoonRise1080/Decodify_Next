@@ -100,6 +100,7 @@ export class LevelManager {
             this.scene.add
               .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
               .setDepth(DEPTH.tiles);
+            this.drawEdges(x, y);
             break;
           }
           case 'oneway':
@@ -118,6 +119,27 @@ export class LevelManager {
             break;
         }
       }
+    }
+  }
+
+  /**
+   * Moss where a solid tile meets the air at its side or underside. Without it, walls of
+   * dark soil vanish against a dark sky.
+   */
+  private drawEdges(x: number, y: number): void {
+    if (!this.scene.textures.exists(TEX.tileEdge)) return;
+    // The art shows a left edge. The border of the map is not an edge.
+    for (const [dx, dy, angle] of [
+      [-1, 0, 0],
+      [1, 0, 180],
+      [0, 1, -90],
+    ] as const) {
+      const inside = x + dx >= 0 && x + dx < this.widthTiles && y + dy < this.heightTiles;
+      if (!inside || this.kindAt(x + dx, y + dy) === 'solid') continue;
+      this.scene.add
+        .image(tileCenter(x, this.tileSize), tileCenter(y, this.tileSize), TEX.tileEdge)
+        .setAngle(angle)
+        .setDepth(DEPTH.tiles);
     }
   }
 

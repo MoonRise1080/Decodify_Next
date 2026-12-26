@@ -136,9 +136,9 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | Enemies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
 | Bosses: Eldest, Middle and Youngest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2* | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
-| Village hub art | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image | Use in games allowed; redistributing the raw files is not, so only the composed image ships |
+| Village hub art, and the ground of the levels | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tile is cut from that image | Use in games allowed; redistributing the raw files is not, so only the composed image and that cut ship |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |
-| Tiles, coins, gem, hazards, level backgrounds | Drawn in code at runtime | Part of this project |
+| Coins, gem, hazards, moving platforms, level backgrounds | Drawn in code at runtime | Part of this project |
 
 ## Hackathon rules and judging
 

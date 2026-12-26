@@ -26,9 +26,11 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'walker', file: 'enemy-crawler/crawler.png', frame: { width: 32, height: 32 } },
   { key: 'coin', file: 'gold/gold.png' },
   { key: 'goal', file: 'portal/portal.png' },
+  // Ground of the stages, cut from the Hub's floor (`bg-hub`) so both look the same.
   { key: 'tile-grass', file: 'tiles/top.png' },
   { key: 'tile-dirt', file: 'tiles/fill.png' },
   { key: 'tile-oneway', file: 'tiles/oneway.png' },
+  { key: 'tile-edge', file: 'tiles/edge.png' },
   { key: 'bg-water', file: 'backgrounds/water.png' },
   { key: 'bg-grove', file: 'backgrounds/grove.png' },
   { key: 'bg-thicket', file: 'backgrounds/thicket.png' },
