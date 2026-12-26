@@ -96,7 +96,7 @@ The two starter levels were replaced by these five.
   - **Slime:** hops over gaps.
   - **Rat:** charges when it sees you.
   - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost. In the Thicket it comes out of the dark, swoops through you once and is gone. Two in the Grove, beside springs, also swoop only once. Bring one of these down and it drops 5 coins, or one time in five a gem instead.
-  - **Mimic:** sleeps as a chest until you come close.
+  - **Mimic:** looks and moves like a slime until you come close.
 - **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he speaks, and his HP bar appears.
   - **They know how often you died.** The Youngest mocks you for every death so far, the Middle Son and the Eldest for each time their younger brothers killed you. Haradhon quietly counts how often you could have spared his sons, and came back instead. The lines change as the number grows, and when you return to the same boss.
   - **Warning:** before every attack he holds his wind-up under a red mark, and a red glow on the ground shows exactly where the attack will land. An attack that sends ghosts along the ground has a violet ghost mark instead, and violet arrows show where they will run.

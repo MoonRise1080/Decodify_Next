@@ -10,7 +10,7 @@ const SLIME = { scale: 1.3, speed: 40 };
  *   Rat    (Grove)    patrols, then charges when it sees you
  *   Bat    (Grove)    flies, swoops at you, hangs still for a moment, returns to its roost
  *   Passing bat (Thicket)  comes out of the dark, swoops through you once and is gone
- *   Mimic  (Keep)     a closed chest until you get close, then chases
+ *   Mimic  (Thicket, Keep)  a slime like the others until you get close, then chases
  */
 abstract class Creature extends Enemy {
   protected dir = -1;
@@ -230,41 +230,54 @@ export class PassingBat extends Bat {
   }
 }
 
+/** It takes its true shape when the hero is this close, px. Until then it stays by its place. */
+const MIMIC = { sight: 170, strays: 48, chase: 115 };
+
+/** One of the slimes, to all appearances, until the hero comes close. */
 export class Mimic extends Creature {
-  private awake = false;
+  private revealed = false;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, 'mimic', 1.2);
+    super(scene, x, y, 'slime', SLIME.scale);
     this.hp = 5;
     this.points = 200;
     this.drop = 5;
     this.contactDamage = 2;
-    this.anims.stop();
-    this.setFrame(0);
   }
 
-  protected tick(): void {
+  protected tick(time: number): void {
     const { dx, dist } = this.sense();
-    if (!this.awake) {
-      this.setVelocityX(0);
-      if (dist < 170) {
-        this.awake = true;
-        this.anims.play(animKey('mimic'));
-        this.setVelocityY(-260);
-      }
+    if (!this.revealed && dist < MIMIC.sight) this.reveal();
+    if (!this.revealed) {
+      this.crawl(time, MIMIC.strays);
       return;
     }
     if (Math.abs(dx) > 8) this.dir = Math.sign(dx);
-    this.patrol(115);
+    // At the end of its ground, or before a wall, it waits for him. To turn back would make it tremble.
+    const { center, halfWidth, blocked } = this.body;
+    const wall = this.game.level.isSolidAt(center.x + this.dir * (halfWidth + 12), center.y);
+    if (blocked.down && (wall || !this.groundAhead())) {
+      this.setVelocityX(0);
+      this.setFlipX(this.dir < 0);
+    } else this.patrol(MIMIC.chase);
+  }
+
+  /** The slime bursts, and the mimic leaps out of it, with its feet where the slime stood. */
+  private reveal(): void {
+    this.revealed = true;
+    const feet = this.body.bottom;
+    const { key, body, frame } = CREATURES.mimic;
+    this.setTexture(key, 0).setScale(1.2);
+    fitBody(this, 'mimic');
+    this.y = feet - this.scaleY * (body.y + body.h - frame / 2);
+    this.body.updateFromGameObject();
+    if (this.scene.anims.exists(animKey('mimic'))) this.play(animKey('mimic'));
+    this.setVelocityY(-260);
+    this.game.burst(this.x, this.y, 0x4cc25a, 14); // the green of the slime
   }
 
   protected override onHurt(fromX: number): void {
-    // Hit while still a chest: wake up (start the animation, or it would chase
-    // you frozen on its closed frame).
-    if (!this.awake) {
-      this.awake = true;
-      this.anims.play(animKey('mimic'));
-    }
+    if (!this.revealed) this.reveal();
     super.onHurt(fromX);
   }
 }

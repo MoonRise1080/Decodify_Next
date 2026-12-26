@@ -42,7 +42,7 @@ describe("Haradhon's Keep", () => {
 
   // All over the same ground they pile up, and push each other into walls and over edges.
   it('gives every slime a place of its own, away from walls, edges and landings', () => {
-    /** Half the width of a slime, and the room a mimic gets on each side, in tiles. */
+    /** Half the width of a slime, and how far a mimic strays (`MIMIC` in Creatures.ts), in tiles. */
     const [half, mimic] = [0.7, 1.5];
     const places = all('enemy.').map(({ x, y, strays = mimic }) => {
       const reach = Number(strays) + half;
