@@ -5,7 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
  *
  * They prove the built game boots into the Hub, survives input, that beating a
  * boss and rescuing the villager returns to the Hub with the next portal open,
- * and that the U judge shortcut unlocks every level — all without a runtime error.
+ * that the U judge shortcut unlocks every level, and that every boss waits, warns, hits
+ * and can be beaten — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -74,12 +75,20 @@ test('beating the Ghat boss and rescuing the villager opens the next portal', as
   );
   await expect.poll(() => levelId(page)).toBe('ghat');
 
-  // Defeat the boss through the same path the hero's combo uses.
-  await page.evaluate(() => {
+  // Defeat the boss through the same path the hero's combo uses, with the hero high in the air
+  // by the right wall: the gem must not land out of reach, in the wall or behind it.
+  const gem = await page.evaluate(() => {
     const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
-    const boss = scene.groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
-    boss.hit(boss.hp, scene.player.x);
+    const { player, level, groups } = scene;
+    const boss = groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
+    const wall = level.widthPx - level.tileSize;
+    const ground = player.y;
+    player.body.reset(wall - 16, ground - 100);
+    boss.hit(boss.hp, player.x);
+    const gem = groups.coins.getChildren().at(-1);
+    return { isGem: gem.isGem, fromWall: wall - gem.x, up: Math.round((ground - gem.y) / 10) };
   });
+  expect(gem).toEqual({ isGem: true, fromWall: 76, up: 4 });
   await page.waitForTimeout(600);
 
   // Walk into the freed villager.
@@ -113,4 +122,96 @@ test('U on Level Select unlocks every level', async ({ page }) => {
   );
   expect(unlocked).toEqual(expect.arrayContaining(['hub', 'ghat', 'grove', 'thicket', 'keep']));
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+/** Start a fresh run and go straight to a level. */
+async function enterLevel(page: Page, level: string): Promise<void> {
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => levelId(page)).toBe('hub');
+  await page.evaluate(
+    (levelId) =>
+      (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+        .getScene('Game')
+        .scene.start('Game', { levelId }),
+    level,
+  );
+  await expect.poll(() => levelId(page)).toBe(level);
+}
+
+test.describe('bosses', () => {
+  test.describe.configure({ mode: 'parallel' });
+
+  for (const [level, boss] of [
+    ['ghat', 'Eldest Son'],
+    ['grove', 'Middle Son'],
+    ['thicket', 'Youngest Son'],
+    ['keep', 'Haradhon'],
+  ] as const) {
+    test(`${boss} waits, warns, hits the hero, stays in his arena and can be beaten`, async ({
+      page,
+    }) => {
+      const errors = collectErrors(page);
+      await enterLevel(page, level);
+
+      // He stands idle, in front of the cage if there is one, while the hero is far away.
+      await page.waitForTimeout(500);
+      const waiting = await page.evaluate(() => {
+        const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+        const boss = scene.groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
+        const cage = scene.captives[0];
+        return {
+          awake: boss.awake,
+          anim: boss.anims.getName(),
+          nearCage: !cage || (boss.x < cage.x && cage.x - boss.x < 130),
+        };
+      });
+      expect(waiting).toEqual({
+        awake: false,
+        anim: expect.stringMatching(/-idle$/),
+        nearCage: true,
+      });
+
+      // Alone with the boss, within reach of his weapon.
+      await page.evaluate(() => {
+        const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+        const enemies = [...scene.groups.enemies.getChildren()];
+        const boss = enemies.find((enemy: any) => enemy.maxHp);
+        for (const enemy of enemies) if (enemy !== boss) enemy.destroy();
+        const { body } = scene.player;
+        body.reset(boss.x - 70, boss.arena.floor - (body.bottom - scene.player.y) - 1);
+        (window as { boss?: any }).boss = boss;
+      });
+      await page.waitForFunction(() => (window as { boss?: any }).boss.mark.visible);
+
+      // A hit stuns him, but his warning and its hit zone stay, and the attack still comes.
+      const hit = await page.evaluate(() => {
+        const { boss, __DECODIFY__ } = window as { boss?: any; __DECODIFY__?: any };
+        boss.hit(1, __DECODIFY__.scene.getScene('Game').player.x);
+        const zone = boss.zone.commandBuffer.length > 0;
+        return { stunned: boss.brain.stunned, warns: boss.mark.visible, zone };
+      });
+      expect(hit).toEqual({ stunned: true, warns: true, zone: true });
+      await page.waitForFunction(() => {
+        const { boss, __DECODIFY__ } = window as { boss?: any; __DECODIFY__?: any };
+        const { player, time } = __DECODIFY__.scene.getScene('Game');
+        return boss.lastHitbox && player.isInvulnerable(time.now);
+      });
+
+      const place = await page.evaluate(() => {
+        const { body, arena, hp, maxHp } = (window as { boss?: any }).boss;
+        const inside = body.left >= arena.left - 2 && body.right <= arena.right + 2;
+        return { inside, aboveGround: body.bottom <= arena.floor + 2, lost: maxHp - hp };
+      });
+      expect(place).toEqual({ inside: true, aboveGround: true, lost: 1 });
+
+      await page.evaluate(() => {
+        const { boss } = window as { boss?: any };
+        boss.hit(boss.hp, boss.x);
+      });
+      // He falls, fades and is gone.
+      await page.waitForFunction(() => !(window as { boss?: any }).boss.active);
+      expect(errors, errors.join('\n')).toEqual([]);
+    });
+  }
 });

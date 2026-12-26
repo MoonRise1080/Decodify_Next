@@ -1,6 +1,7 @@
 import { registerEntity } from '@/core/Registry';
 import type { AbilityId } from '@/config/run';
-import { Boss, type BossId } from '@/entities/bosses/Boss';
+import { BOSSES, type BossId } from '@/content/bosses';
+import { Boss } from '@/entities/bosses/Boss';
 import { Captive } from '@/entities/Captive';
 import { Bat, Mimic, Rat, Slime } from '@/entities/enemies/Creatures';
 import { Gem } from '@/entities/Gem';
@@ -17,7 +18,7 @@ registerEntity('enemy.mimic', (scene, spec) => new Mimic(scene, spec.x, spec.y))
 
 registerEntity('gem', (scene, spec) => new Gem(scene, spec.x, spec.y));
 
-for (const id of ['son1', 'son2', 'son3', 'haradhon'] as BossId[]) {
+for (const id of Object.keys(BOSSES) as BossId[]) {
   registerEntity(`boss.${id}`, (scene, spec) => new Boss(scene, spec.x, spec.y, id));
 }
 

@@ -69,10 +69,10 @@ To test any world in seconds: **Title → `L` → `U` → pick a card**.
 | # | Level (id) | Setting and mechanic | Enemies | Boss | Caged villager |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued |
-| I | The Drowned Ghat (`ghat`) | River banks; cursed water pits burn on touch; moving raft | Slime, Rat | **Eldest Son, the Drowned** (giant slime: leaps and slams) | Bhola → Speed stall |
-| II | The Pale Grove (`grove`) | Light forest; springs to the canopy, spike pits, moving platform | Rat, Bat | **Middle Son, the Hollow** (giant rat: telegraphed charges) | Kamini → Damage forge |
-| III | The Black Thicket (`thicket`) | Deep forest in darkness: you only see a circle of light around the hero; thorn pits | Bat, Slime, Rat, Mimic | **Youngest Son, the Thorned** (giant bat: hovers, then dives) | Dadu → Health hut |
-| IV | Haradhon's Keep (`keep`) | Castle; spike pits, moving platforms, chests that bite | Mimic, Rat, Bat | **Haradhon, Vessel of the Curse** (alternates leaps and charges; summons bats below half HP) | none: ending scene |
+| I | The Drowned Ghat (`ghat`) | River banks; cursed water pits burn on touch; moving raft | Slime, Rat | **Eldest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
+| II | The Pale Grove (`grove`) | Light forest; springs to the canopy, spike pits, moving platform | Rat, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge |
+| III | The Black Thicket (`thicket`) | Deep forest in darkness: you only see a circle of light around the hero; thorn pits | Bat, Slime, Rat, Mimic | **Youngest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut |
+| IV | Haradhon's Keep (`keep`) | Castle; spike pits, moving platforms, chests that bite | Mimic, Rat, Bat | **Haradhon, Vessel of the Curse** (crowned king: three-swing combos, and his sons' leap and charge) | none: ending scene |
 
 The two starter levels were replaced by these five.
 
@@ -97,7 +97,12 @@ The two starter levels were replaced by these five.
   - **Rat:** charges when it sees you.
   - **Bat:** swoops, then returns to its roost.
   - **Mimic:** sleeps as a chest until you come close.
-- **Bosses.** Each boss wakes when you enter its arena and says its line. A boss HP bar appears, and the boss attacks faster below half HP.
+- **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he says his line, and his HP bar appears.
+  - **Warning:** before every attack he holds his wind-up under a red mark, and a red glow on the ground shows exactly where the attack will land. An attack that sends ghosts along the ground has a violet ghost mark instead, and violet arrows show where they will run.
+  - **Your answer:** step out of the glow or dodge, and jump over a charge or a ghost. A boss who charges into a wall is stunned.
+  - **Opening:** after each attack he stands still long enough for a combo.
+  - **Your hits** stun him for a moment and push him back. That delays his attack but does not cancel it, and nothing stops a leap, dive or charge once it has begun.
+  - **Below half HP** each gets a new move: the Eldest's cut sends a ghost along the ground, the Middle Son charges twice, the Youngest slams his staff for a ghost each way, and Haradhon charges twice and calls bats.
 - **New hazards.** Two new tile kinds, `water` and `thorns`. Hazards and pits cost 1 HP and put you back on the last safe ground.
 - **HUD.** Hearts, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero.
 - **Audio.** Village, boss and final-boss music; sound effects for attacks, jumps, coins, portals and menus; mute with `M`.
@@ -109,14 +114,15 @@ The two starter levels were replaced by these five.
 | Run state, abilities, death rule, judge mode | `src/systems/RunState.ts`, `src/config/run.ts` |
 | Return visits to cleared levels | `src/systems/Revisit.ts` |
 | Hero and combo | `src/entities/Hero.ts`, `src/content/player.ts` |
-| Enemies and bosses | `src/entities/enemies/Creatures.ts`, `src/entities/bosses/Boss.ts`, `src/entities/Enemy.ts` |
+| Enemies | `src/entities/Enemy.ts`, `src/entities/enemies/Creatures.ts` |
+| Bosses | `src/content/bosses.ts` (art, numbers, moves), `src/systems/BossBrain.ts` (timing), `src/entities/bosses/` (movement, hits, hit zones, shockwaves), `src/systems/Arena.ts` |
 | Villagers, gems, portals | `src/entities/Captive.ts`, `src/entities/Gem.ts`, `src/entities/Portal.ts` |
 | Hub shops and shop screen | `src/systems/HubShops.ts`, `src/scenes/ShopScene.ts` |
 | Darkness, audio, sprite strips | `src/systems/Darkness.ts`, `src/core/audio.ts`, `src/core/creatures.ts` |
 | Levels | `src/levels/{hub,ghat,grove,thicket,keep}/*.json` |
 | Story text | `src/content/story.ts` |
 | Ending | `src/scenes/EndingScene.ts` |
-| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/e2e/smoke.spec.ts` |
+| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/unit/bossBrain.test.ts` and `tests/unit/bosses.test.ts` (boss moves and art), `tests/e2e/smoke.spec.ts` |
 
 ## AI features and offline behaviour
 
@@ -127,7 +133,8 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | Asset | Source | Licence |
 | :--- | :--- | :--- |
 | Hero: fire knight | *Elementals: Fire Knight* (free version 1.1), itch.io | Free pack licence; repacked into one sheet |
-| Enemies and boss bodies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
+| Enemies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
+| Bosses: Eldest, Middle and Youngest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2* | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
 | Village hub art | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image | Use in games allowed; redistributing the raw files is not, so only the composed image ships |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |

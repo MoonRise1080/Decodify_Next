@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BOSSES, type BossAnim, type BossId } from '@/content/bosses';
 
 /**
  * Sprite specs for every creature/NPC strip (enemies, bosses, captives,
@@ -25,6 +26,7 @@ export const CREATURES = {
   captive1: { key: 'captive-1', file: 'npc-captive/captive-1.png', frame: 128, frames: 6, fps: 6, body: { w: 30, h: 66, x: 48, y: 62 }, color: '#4a6a3a' },
   captive2: { key: 'captive-2', file: 'npc-captive/captive-2.png', frame: 128, frames: 7, fps: 6, body: { w: 30, h: 66, x: 48, y: 62 }, color: '#5a4a6a' },
   captive3: { key: 'captive-3', file: 'npc-captive/captive-3.png', frame: 128, frames: 6, fps: 6, body: { w: 30, h: 66, x: 48, y: 62 }, color: '#6a5a3a' },
+  spirit: { key: 'spirit', file: 'bosses/spirit.png', frame: 80, frames: 4, fps: 12, body: { w: 44, h: 32, x: 20, y: 46 }, color: '#8a3ac0' },
   trader1: { key: 'trader-1', file: 'npc-shop/trader-1.png', frame: 128, frames: 6, fps: 6, body: { w: 30, h: 70, x: 40, y: 58 }, color: '#3a3a6a' },
   trader2: { key: 'trader-2', file: 'npc-shop/trader-2.png', frame: 128, frames: 14, fps: 8, body: { w: 30, h: 70, x: 40, y: 58 }, color: '#6a3a3a' },
   trader3: { key: 'trader-3', file: 'npc-shop/trader-3.png', frame: 128, frames: 6, fps: 6, body: { w: 30, h: 70, x: 40, y: 58 }, color: '#3a6a5a' },
@@ -36,7 +38,12 @@ export function animKey(id: CreatureId): string {
   return `${CREATURES[id].key}-loop`;
 }
 
-/** Placeholders for missing strips + small generated textures (gem, water, thorns). */
+/** `warn` is the wind-up of an attack; without it, an attack's key is its swing. */
+export function bossAnimKey(id: BossId, anim: BossAnim, warn = false): string {
+  return `${BOSSES[id].sheet.key}-${anim}${warn ? '-warn' : ''}`;
+}
+
+/** Placeholders for missing strips + small generated textures (gem, water, thorns, warning). */
 export function createCreaturePlaceholders(scene: Phaser.Scene): void {
   for (const art of Object.values(CREATURES) as CreatureArt[]) {
     if (scene.textures.exists(art.key)) continue;
@@ -51,6 +58,53 @@ export function createCreaturePlaceholders(scene: Phaser.Scene): void {
     tex.refresh();
     for (let i = 0; i < art.frames; i++) tex.add(i, 0, i * art.frame, 0, art.frame, art.frame);
   }
+
+  for (const { sheet, anims, attacks } of Object.values(BOSSES)) {
+    if (scene.textures.exists(sheet.key)) continue;
+    const { frame, columns, feet, body } = sheet;
+    const rows = Object.keys(anims).length + Object.keys(attacks).length;
+    const tex = scene.textures.createCanvas(sheet.key, frame.width * columns, frame.height * rows);
+    if (!tex) continue;
+    const ctx = tex.getContext();
+    ctx.fillStyle = '#8a2a4a';
+    for (let i = 0; i < columns * rows; i++) {
+      const x = (i % columns) * frame.width;
+      const y = Math.floor(i / columns) * frame.height;
+      ctx.fillRect(x + (frame.width - body.w) / 2, y + feet - body.h, body.w, body.h);
+      tex.add(i, 0, x, y, frame.width, frame.height);
+    }
+    tex.refresh();
+  }
+
+  // The mark over a boss that is about to attack.
+  canvas(scene, 'warning', 12, 30, (ctx) => {
+    ctx.fillStyle = '#1a0508';
+    ctx.fillRect(1, 0, 10, 20);
+    ctx.fillRect(1, 21, 10, 9);
+    ctx.fillStyle = '#ff3b30';
+    ctx.fillRect(3, 2, 6, 16);
+    ctx.fillRect(3, 23, 6, 5);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(3, 2, 3, 12);
+  });
+
+  // The mark before an attack that sends ghosts: a ghost around the exclamation mark.
+  canvas(scene, 'warning-ghosts', 28, 34, (ctx) => {
+    const ghost = (inset: number, color: string) => {
+      ctx.fillStyle = color;
+      for (let x = inset; x < 28 - inset; x += 2) {
+        const side = Math.abs(x + 1 - 14) / (14 - inset);
+        const top = inset + (14 - inset) * (1 - Math.sqrt(Math.max(0, 1 - side * side)));
+        const foot = Math.floor(x / 4) % 2 === 0 ? 34 - inset : 30 - inset;
+        ctx.fillRect(x, Math.round(top / 2) * 2, 2, foot - Math.round(top / 2) * 2);
+      }
+    };
+    ghost(0, '#1a0520');
+    ghost(2, '#c45cff');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(12, 7, 4, 11);
+    ctx.fillRect(12, 21, 4, 4);
+  });
 
   canvas(scene, 'gem', 20, 20, (ctx) => {
     ctx.fillStyle = '#7ef2ff';
@@ -103,6 +157,39 @@ export function registerCreatureAnims(scene: Phaser.Scene): void {
       frameRate: art.fps,
       repeat: -1,
     });
+  }
+  registerBossAnims(scene);
+}
+
+/**
+ * One animation per sheet row. An attack is split into its wind-up and its swing, and
+ * `hurt` is only the frame he holds while stunned.
+ */
+function registerBossAnims(scene: Phaser.Scene): void {
+  for (const id of Object.keys(BOSSES) as BossId[]) {
+    const { sheet, anims, attacks } = BOSSES[id];
+    const add = (key: string, row: number, from: number, to: number, fps: number, repeat = 0) => {
+      if (scene.anims.exists(key)) return;
+      const start = row * sheet.columns;
+      scene.anims.create({
+        key,
+        frames: scene.anims.generateFrameNumbers(sheet.key, {
+          start: start + from,
+          end: start + to,
+        }),
+        frameRate: fps,
+        repeat,
+      });
+    };
+    for (const [name, anim] of Object.entries(anims)) {
+      const key = bossAnimKey(id, name as BossAnim);
+      if (name === 'hurt') add(key, anim.row, anims.hurt.stun, anims.hurt.stun, anim.fps);
+      else add(key, anim.row, 0, anim.frames - 1, anim.fps, name === 'death' ? 0 : -1);
+    }
+    for (const [name, a] of Object.entries(attacks)) {
+      add(bossAnimKey(id, name as BossAnim, true), a.row, 0, a.windup - 1, a.fps);
+      add(bossAnimKey(id, name as BossAnim), a.row, a.windup, a.frames - 1, a.fps);
+    }
   }
 }
 

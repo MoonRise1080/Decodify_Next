@@ -345,12 +345,20 @@ export class GameScene extends Phaser.Scene {
       });
       return;
     }
-    const freed = STORY.bosses[id as 'son1' | 'son2' | 'son3']?.freed ?? '';
-    bus.emit('toast', { text: `${freed} The cage is open!` });
-    this.captives.forEach((captive) => captive.free());
-    // Bosses drop a gem.
-    const boss = this.player;
-    new Gem(this, boss.x + 60, boss.y - 40);
+    // He falls first, then the cage opens. Otherwise a hero who wins right beside it would
+    // rescue the villager at once and leave without the gem.
+    this.time.delayedCall(1500, () => {
+      const freed = STORY.bosses[id as 'son1' | 'son2' | 'son3']?.freed ?? '';
+      bus.emit('toast', { text: `${freed} The cage is open!` });
+      this.captives.forEach((captive) => captive.free());
+    });
+    // Bosses drop a gem beside the hero: at the height of the ground he last stood on, as he may
+    // be in mid-air, and on the side without a wall. The steps are smaller than a tile, so a thin
+    // wall is not skipped.
+    const { x } = this.player;
+    const y = Math.max(this.player.y, this.safe.y) - 40;
+    const walled = [20, 45, 70].some((dx) => this.level.isSolidAt(x + dx, y));
+    new Gem(this, x + (walled ? -60 : 60), y);
   }
 
   private updateCaptives(): void {

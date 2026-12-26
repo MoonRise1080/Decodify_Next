@@ -34,7 +34,8 @@ src/
 
   config/                 Game constants, physics tuning, themes, run/ability numbers,
                           asset manifest, hub pixel layout
-  content/                Entity factory registration, PLAYER_SPEC hero/combo data, STORY text
+  content/                Entity factory registration, PLAYER_SPEC hero/combo data, BOSSES boss
+                          art/numbers/moves, STORY text
   core/                   EventBus, entity Registry, animations, creature strips/placeholders,
                           generated textures, audio, backgrounds, portal previews
   data/legend.ts          Tile character → TileKind helpers
@@ -44,7 +45,7 @@ src/
   scenes/                 Boot/Preload/Title, Game, Hud, LevelSelect, Pause, Result,
                           Shop, Ending
   systems/                RunState, GameState, SaveManager, InputManager, ComboChain,
-                          LevelManager, HubShops, Darkness
+                          BossBrain, Arena, LevelManager, HubShops, Darkness
   ai/client.ts            Optional OpenAI-compatible client (ask/askJson/askLines)
   ui/                     Button, TouchControls, TuningPanel
   utils/                  math helpers, validateLevel
@@ -62,9 +63,9 @@ public/audio/             Optional audio files
 - **`HudScene`** is a parallel scene that listens on the global typed `bus` (`src/core/EventBus.ts`) and renders `run` state, boss bar, toasts, and touch controls. Scenes never rely on each other's Phaser events for cross-scene communication.
 - **Global singletons:** `run` (`src/systems/RunState.ts`, roguelike run state), `gameState` (legacy starter state for lives/score/per-level coins), `save` (`SaveManager`, `localStorage` progress), `input` (`InputManager`), `bus` (`EventBus`), and mutable `TUNING` (`src/config/physics.ts`).
 - **Levels:** JSON files follow the schema in `src/types.ts` and `docs/LEVEL_FORMAT.md`: `map` characters map through `legend` to tile kinds (`solid`, `oneway`, `spike`, `spring`, `water`, `thorns`); `objects` are spawned via `createEntity` using factories registered in `src/content/index.ts` and `src/content/world.ts`. Object coordinates in JSON are tile units; `LevelManager` converts them to pixel centers before calling factories.
-- **Entities:** `Player` handles movement/jump/hurt/death physics; `Hero` extends it with the combo chain, dodge, hitboxes, and hit registration. `Enemy` is the base for creatures and bosses; `Boss` emits HP/defeat events that `GameScene` turns into captive rescue, rewards, and progression.
+- **Entities:** `Player` handles movement/jump/hurt/death physics; `Hero` extends it with the combo chain, dodge, hitboxes, and hit registration. `Enemy` is the base for creatures and bosses. `Boss` acts out the moves in `BOSSES` (`src/content/bosses.ts`), which the Phaser-free `BossBrain` plays step by step, and shows where they will land with a `HitZone` drawn from the same numbers as the hit; it waits by the level's captive if there is one, never leaves the flat ground found by `Arena`, and emits HP/defeat events that `GameScene` turns into captive rescue, rewards, and progression.
 - **Pure logic:** keep timing/state worth unit testing in Phaser-free modules under `src/systems/` (e.g. `ComboChain`, `RunState`), not inside scenes. Level JSON validation lives in `src/utils/validateLevel.ts` and `scripts/validate-levels.ts`.
-- **Assets:** files under `src/assets/**` are discovered via `import.meta.glob` in `src/config/assets.ts`; missing art falls back to generated placeholders. Creature strips are described by `CREATURES` in `src/core/creatures.ts`. Optional audio in `public/audio/` is loaded in `BootScene.ts`; `playSfx`/`playMusic` in `src/core/audio.ts` no-op when the key is absent, and `M` toggles persisted mute.
+- **Assets:** files under `src/assets/**` are discovered via `import.meta.glob` in `src/config/assets.ts`; missing art falls back to generated placeholders. Creature strips are described by `CREATURES` in `src/core/creatures.ts`, boss sheets (one row per animation) by `BOSSES` in `src/content/bosses.ts`. Optional audio in `public/audio/` is loaded in `BootScene.ts`; `playSfx`/`playMusic` in `src/core/audio.ts` no-op when the key is absent, and `M` toggles persisted mute.
 - **AI:** `src/ai/client.ts` is the only AI transport today. It reads endpoint/key/model from Vite env (`.env.example`), fails silently with `null`, and is reached in dev through the `/llm` proxy in `vite.config.ts`. Runtime AI behavior, if added, must never block the game loop.
 
 ## Non-obvious gotchas
