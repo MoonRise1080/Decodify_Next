@@ -53,7 +53,11 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'bg-grove-far', file: 'backgrounds/grove/far.png' },
   { key: 'bg-grove-wood', file: 'backgrounds/grove/wood.png' },
   { key: 'bg-grove-near', file: 'backgrounds/grove/near.png' },
-  { key: 'bg-thicket', file: 'backgrounds/thicket.png' },
+  // Layers of the Thicket.
+  { key: 'bg-thicket-sky', file: 'backgrounds/thicket/sky.png' },
+  { key: 'bg-thicket-far', file: 'backgrounds/thicket/far.png' },
+  { key: 'bg-thicket-wood', file: 'backgrounds/thicket/wood.png' },
+  { key: 'bg-thicket-near', file: 'backgrounds/thicket/near.png' },
   { key: 'bg-castle', file: 'backgrounds/castle.png' },
   { key: 'bg-hub', file: 'backgrounds/hub.png' },
   // Shops-open copy of the Hub's middle screen. No placeholder: only drawn when

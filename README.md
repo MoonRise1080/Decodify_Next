@@ -146,9 +146,9 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | Enemies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
 | Bosses: Youngest, Middle and Eldest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2*, and the shadows are recoloured from the same sheets | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
-| Village hub art, the ground and moving platforms of the levels, the backgrounds of the Drowned Ghat and the Pale Grove, the Ghat's water and the Grove's leaves | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tiles, the platforms, the layers of both backgrounds and the leaves are put together from pieces of the same packs | Use in games allowed; redistributing the raw files is not, so only the composed and cut images ship |
+| Village hub art, the ground and moving platforms of the levels, the backgrounds of the Drowned Ghat, the Pale Grove and the Black Thicket, the Ghat's water and the Grove's leaves | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tiles, the platforms, the layers of the backgrounds and the leaves are put together from pieces of the same packs | Use in games allowed; redistributing the raw files is not, so only the composed and cut images ship |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |
-| Coins, gem, other hazards, backgrounds of the other levels | Drawn in code at runtime | Part of this project |
+| Coins, gem, other hazards, background of the Keep | Drawn in code at runtime | Part of this project |
 
 ## Hackathon rules and judging
 

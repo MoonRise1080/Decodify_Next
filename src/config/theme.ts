@@ -79,15 +79,23 @@ export const THEMES: Record<ThemeName, Theme> = {
       { key: 'bg-grove-near', y: 231, scroll: 0.7 },
     ],
   },
-  /** Level 3: The Black Thicket (deep forest). */
+  /**
+   * Level 3: The Black Thicket, a dark wood in pale mist. Only the light around the hero shows it
+   * (systems/Darkness.ts), and before anything darker the bats would vanish.
+   */
   thicket: {
     sky: 0x0f1a14,
     hillFar: 0x1a2b20,
     hillNear: 0x24392a,
     cloud: 0x3f5a44,
     accent: 0x9be36a,
-    bg: 'bg-thicket',
     dark: true,
+    layers: [
+      { key: 'bg-thicket-sky', y: 0, scroll: 0 },
+      { key: 'bg-thicket-far', y: 199, scroll: 0.15 },
+      { key: 'bg-thicket-wood', y: 232, scroll: 0.38 },
+      { key: 'bg-thicket-near', y: -180, scroll: 0.62 },
+    ],
   },
   /** Level 4: Haradhon's Keep. */
   castle: {

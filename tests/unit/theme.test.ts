@@ -15,9 +15,9 @@ const fileOf = (key: string) => {
 };
 
 describe('painted backgrounds', () => {
-  it('has the Ghat and the Grove', () => {
+  it('has the Ghat, the Grove and the Thicket', () => {
     const names = layered.map(({ name }) => name);
-    expect(names).toEqual(expect.arrayContaining(['water', 'grove']));
+    expect(names).toEqual(expect.arrayContaining(['water', 'grove', 'thicket']));
   });
 
   it('has the ground and the leaves its themes ask for', () => {
