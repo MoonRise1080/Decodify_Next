@@ -2,6 +2,9 @@ import Phaser from 'phaser';
 import { TEX } from '@/core/textures';
 import type { PlayerSpec } from '@/content/player';
 
+/** The water sheet: `surface` frames of moving water, then the still water below it. */
+export const WATER = { key: 'water', anim: 'water-flow', surface: 20, deepFrame: 20 } as const;
+
 /**
  * Animation definitions, built from the player spec so that swapping the hero
  * sheet is a data change rather than a code change.
@@ -44,6 +47,15 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
     6,
     -1,
   );
+
+  // Without its sheet, `water` is a placeholder of one frame.
+  if (scene.textures.exists(WATER.key) && scene.textures.get(WATER.key).has(`${WATER.deepFrame}`)) {
+    const surface = Array.from({ length: WATER.surface }, (_, frame) => ({
+      key: WATER.key,
+      frame,
+    }));
+    create(scene, WATER.anim, surface, 10, -1);
+  }
 }
 
 function create(

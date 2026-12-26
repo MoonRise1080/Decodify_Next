@@ -49,7 +49,14 @@ export const THEMES: Record<ThemeName, Theme> = {
     hillNear: 0x2a5878,
     cloud: 0xd8ecf6,
     accent: 0x5fd0e8,
-    bg: 'bg-water',
+    layers: [
+      { key: 'bg-ghat-sky', y: 0, scroll: 0 },
+      { key: 'bg-ghat-clouds', y: 84, scroll: 0.04 },
+      { key: 'bg-ghat-mountains', y: 201, scroll: 0.08 },
+      { key: 'bg-ghat-bank', y: 259, scroll: 0.18 },
+      { key: 'bg-ghat-river', y: 410, scroll: 0.3 },
+      { key: 'bg-ghat-near', y: 295, scroll: 0.5 },
+    ],
   },
   /** Level 2: The Pale Grove (light forest). */
   grove: {

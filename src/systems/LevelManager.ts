@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
+import { WATER } from '@/core/animations';
 import { paintsFloor } from '@/core/background';
 import { createEntity } from '@/core/Registry';
 import { TEX } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
+import { groundFrame, platformFrame } from '@/systems/ground';
 import { tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
@@ -96,23 +98,19 @@ export class LevelManager {
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
             if (painted) break;
-            const exposedTop = this.kindAt(x, y - 1) !== 'solid';
-            this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
-              .setDepth(DEPTH.tiles);
-            this.drawEdges(x, y);
+            this.drawGround(x, y, px, py);
             break;
           }
           case 'oneway':
             if (painted) break;
-            this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
+            this.drawPlatform(x, y, px, py);
             break;
           case 'spike':
             this.spawned.push(new Spikes(this.scene, px, py));
             break;
           case 'water':
           case 'thorns':
-            this.spawned.push(new Spikes(this.scene, px, py, kind));
+            this.spawned.push(new Spikes(this.scene, px, py, kind, this.kindAt(x, y - 1) === kind));
             break;
           case 'spring':
             this.spawned.push(new Spring(this.scene, px, py));
@@ -122,25 +120,40 @@ export class LevelManager {
     }
   }
 
-  /**
-   * Moss where a solid tile meets the air at its side or underside. Without it, walls of
-   * dark soil vanish against a dark sky.
-   */
-  private drawEdges(x: number, y: number): void {
-    if (!this.scene.textures.exists(TEX.tileEdge)) return;
-    // The art shows a left edge. The border of the map is not an edge.
-    for (const [dx, dy, angle] of [
-      [-1, 0, 0],
-      [1, 0, 180],
-      [0, 1, -90],
-    ] as const) {
-      const inside = x + dx >= 0 && x + dx < this.widthTiles && y + dy < this.heightTiles;
-      if (!inside || this.kindAt(x + dx, y + dy) === 'solid') continue;
-      this.scene.add
-        .image(tileCenter(x, this.tileSize), tileCenter(y, this.tileSize), TEX.tileEdge)
-        .setAngle(angle)
-        .setDepth(DEPTH.tiles);
+  private drawGround(x: number, y: number, px: number, py: number): void {
+    if (!this.scene.textures.exists(TEX.ground)) {
+      const exposedTop = this.kindAt(x, y - 1) !== 'solid';
+      this.scene.add.image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt).setDepth(DEPTH.tiles);
+      return;
     }
+    // Past the border of the map the ground goes on, so that no edge shows there.
+    const frame = groundFrame((dx, dy) => {
+      const [nx, ny] = [x + dx, y + dy];
+      const outside = nx < 0 || ny < 0 || nx >= this.widthTiles || ny >= this.heightTiles;
+      return outside || this.kindAt(nx, ny) === 'solid';
+    });
+    this.scene.add.image(px, py, TEX.ground, frame).setDepth(DEPTH.tiles);
+
+    // The rough edge of the ground is a little see-through. Next to water, water shows there.
+    const byWater = [x - 1, x + 1].some((nx) => this.kindAt(nx, y) === 'water');
+    if (byWater && this.scene.anims.exists(WATER.anim)) {
+      const surface = this.kindAt(x, y - 1) === 'solid' ? 0 : 8;
+      this.scene.add
+        .image(px, py, WATER.key, WATER.deepFrame)
+        .setCrop(0, surface, this.tileSize, this.tileSize - surface)
+        .setDepth(DEPTH.tiles - 1);
+    }
+  }
+
+  private drawPlatform(x: number, y: number, px: number, py: number): void {
+    if (!this.scene.textures.exists(TEX.groundPlatform)) {
+      this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
+      return;
+    }
+    const goesOn = (nx: number) => ['oneway', 'solid'].includes(this.kindAt(nx, y) ?? '');
+    this.scene.add
+      .image(px, py, TEX.groundPlatform, platformFrame(goesOn(x - 1), goesOn(x + 1)))
+      .setDepth(DEPTH.oneway);
   }
 
   /**

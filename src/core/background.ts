@@ -2,17 +2,32 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import type { Theme } from '@/types';
 
-/**
- * Cheap parallax backdrop: three layers of shapes at different scroll factors.
- * No textures, no assets. Swap in tile sprites if you want a richer look.
- */
 /** True when the theme's level-sized art exists and paints the floor itself. */
 export function paintsFloor(scene: Phaser.Scene, theme: Theme): boolean {
   return Boolean(theme.bgWorld && theme.bg && scene.textures.exists(theme.bg));
 }
 
+/**
+ * The backdrop of a scene: the theme's painted layers, else its picture, else shapes drawn from
+ * its colours, which need no files.
+ */
 export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
+
+  if (theme.layers?.every(({ key }) => scene.textures.exists(key))) {
+    theme.layers.forEach(({ key, y, scroll }, i) => {
+      const { width } = scene.textures.getFrame(key);
+      const end = Math.max(0, widthPx - GAME.WIDTH) * scroll + GAME.WIDTH;
+      for (let x = 0; x < end; x += width) {
+        scene.add
+          .image(x, y, key)
+          .setOrigin(0)
+          .setScrollFactor(scroll, 0)
+          .setDepth(DEPTH.background + i);
+      }
+    });
+    return;
+  }
 
   // Real background art (if supplied) replaces the procedural layers.
   if (theme.bg && scene.textures.exists(theme.bg)) {

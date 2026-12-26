@@ -52,6 +52,15 @@ export interface LevelDef {
 export type ThemeName =
   'meadow' | 'cave' | 'dusk' | 'hub' | 'water' | 'grove' | 'thicket' | 'castle';
 
+/** A picture that repeats sideways, cut to the rows it paints: empty ones cost as much to draw. */
+export interface BackgroundLayer {
+  key: string;
+  /** Top of the picture on the screen, px. */
+  y: number;
+  /** Share of the camera's movement: 0 stands still, 1 moves with the ground. */
+  scroll: number;
+}
+
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
   sky: number;
@@ -61,6 +70,8 @@ export interface Theme {
   accent: number;
   /** Optional full-screen background texture key (falls back to shapes). */
   bg?: string;
+  /** Painted strips, far to near. Used instead of `bg` when all their files exist. */
+  layers?: readonly BackgroundLayer[];
   /**
    * The `bg` image is level-sized art placed in world space (it scrolls with
    * the level at its native size) and already paints the floor, so solid and

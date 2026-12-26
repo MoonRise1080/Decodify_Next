@@ -26,12 +26,19 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'walker', file: 'enemy-crawler/crawler.png', frame: { width: 32, height: 32 } },
   { key: 'coin', file: 'gold/gold.png' },
   { key: 'goal', file: 'portal/portal.png' },
-  // Ground of the stages, cut from the Hub's floor (`bg-hub`) so both look the same.
-  { key: 'tile-grass', file: 'tiles/top.png' },
-  { key: 'tile-dirt', file: 'tiles/fill.png' },
-  { key: 'tile-oneway', file: 'tiles/oneway.png' },
-  { key: 'tile-edge', file: 'tiles/edge.png' },
-  { key: 'bg-water', file: 'backgrounds/water.png' },
+  // Ground of the stages, one frame per arrangement of neighbours (see systems/ground.ts).
+  { key: 'ground', file: 'tiles/ground.png', frame: { width: 32, height: 32 } },
+  { key: 'ground-platform', file: 'tiles/ground-platform.png', frame: { width: 32, height: 32 } },
+  { key: 'platform', file: 'tiles/raft.png' },
+  // Frames 0-19 are the moving surface, frame 20 is the water below it.
+  { key: 'water', file: 'tiles/water.png', frame: { width: 32, height: 32 } },
+  // Layers of the Ghat, far to near (see config/theme.ts).
+  { key: 'bg-ghat-sky', file: 'backgrounds/ghat/sky.png' },
+  { key: 'bg-ghat-clouds', file: 'backgrounds/ghat/clouds.png' },
+  { key: 'bg-ghat-mountains', file: 'backgrounds/ghat/mountains.png' },
+  { key: 'bg-ghat-bank', file: 'backgrounds/ghat/bank.png' },
+  { key: 'bg-ghat-river', file: 'backgrounds/ghat/river.png' },
+  { key: 'bg-ghat-near', file: 'backgrounds/ghat/near.png' },
   { key: 'bg-grove', file: 'backgrounds/grove.png' },
   { key: 'bg-thicket', file: 'backgrounds/thicket.png' },
   { key: 'bg-castle', file: 'backgrounds/castle.png' },
