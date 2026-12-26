@@ -69,7 +69,7 @@ To test any world in seconds: **Title → `L` → `U` → pick a card**.
 | # | Level (id) | Setting and mechanic | Enemies | Boss | Caged villager |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued |
-| I | The Drowned Ghat (`ghat`) | River banks in daylight, with a castle on a hill beyond the water; cursed water pits burn on touch; moving raft | Slime, Rat | **Youngest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
+| I | The Drowned Ghat (`ghat`) | River banks in daylight, with a castle on a hill beyond the water; cursed water pits burn on touch; the way leads down from a cliff, over thin platforms and gliding paddles | Slime, Rat | **Youngest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
 | II | The Pale Grove (`grove`) | Light forest; springs to the canopy, spike pits, moving platform | Rat, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge |
 | III | The Black Thicket (`thicket`) | Deep forest in darkness: you only see a circle of light around the hero; thorn pits | Bat, Slime, Rat, Mimic | **Eldest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut |
 | IV | Haradhon's Keep (`keep`) | Castle; spike pits, moving platforms, chests that bite | Mimic, Rat, Bat | **Haradhon, Vessel of the Curse** (crowned king: three-swing combos, and his sons' leap and charge; calls their shadows, then strikes from the dark) | none: ending scene |

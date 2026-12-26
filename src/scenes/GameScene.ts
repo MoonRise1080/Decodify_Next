@@ -112,7 +112,12 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = TUNING.gravity;
 
     const theme = resolveTheme(def.theme);
-    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    createBackground(
+      this,
+      theme,
+      (def.map[0]?.length ?? 0) * GAME.TILE_SIZE,
+      def.map.length * GAME.TILE_SIZE,
+    );
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
@@ -373,14 +378,16 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * A boss leaves a gem beside the hero: at the height of the ground he last stood on, as he may
-   * be in mid-air, and on the side without a wall. The steps are smaller than a tile, so a thin
-   * wall is not skipped.
+   * be in mid-air, and on the side without a wall or a drop. The steps are smaller than a tile, so
+   * a thin wall is not skipped.
    */
   private dropGem(): void {
     const { x } = this.player;
     const y = Math.max(this.player.y, this.safe.y) - 40;
     const walled = [20, 45, 70].some((dx) => this.level.isSolidAt(x + dx, y));
-    new Gem(this, x + (walled ? -60 : 60), y);
+    const floor = y + 40 + (this.player.body.bottom - this.player.y) + 8;
+    const drop = !this.level.isSolidAt(x + 70, floor);
+    new Gem(this, x + (walled || drop ? -60 : 60), y);
   }
 
   private updateCaptives(): void {

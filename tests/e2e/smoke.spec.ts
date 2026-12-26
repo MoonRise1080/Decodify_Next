@@ -83,19 +83,45 @@ test('beating the Ghat boss opens the next portal and leaves his shadow behind',
   await expect.poll(() => levelId(page)).toBe('ghat');
 
   // Defeat the boss through the same path the hero's combo uses, with the hero high in the air
-  // by the right wall: the gem must not land out of reach, in the wall or behind it.
+  // by a wall: the gem must not land out of reach, in the wall or behind it, nor over the river.
   const gem = await page.evaluate(() => {
     const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
     const { player, level, groups } = scene;
     const boss = groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
-    const wall = level.widthPx - level.tileSize;
-    const ground = player.y;
+    const tile = level.tileSize;
+    const top = (col: number) => {
+      let row = 0;
+      while (row < level.heightTiles && !level.isSolidAt((col + 0.5) * tile, (row + 0.5) * tile))
+        row++;
+      return row;
+    };
+    // The first ground with a wall of two tiles or more to its right.
+    let col = 1;
+    while (col < level.widthTiles && !(top(col) < level.heightTiles && top(col) - top(col + 1) > 1))
+      col++;
+    const wall = (col + 1) * tile;
+    // Measured before he is moved: his body only follows in the next frame.
+    const feet = player.body.bottom - player.y;
+    const ground = top(col) * tile - feet;
+    scene.safe = { x: wall - 40, y: ground };
     player.body.reset(wall - 16, ground - 100);
     boss.hit(boss.hp, player.x);
     const gem = groups.coins.getChildren().at(-1);
-    return { isGem: gem.isGem, fromWall: wall - gem.x, up: Math.round((ground - gem.y) / 10) };
+
+    // The same at the end of the boss's ground, where the river begins.
+    const { right, floor } = boss.arena;
+    scene.safe = { x: right - 40, y: floor - feet - 1 };
+    player.body.reset(right - 16, scene.safe.y);
+    scene.dropGem();
+    const fromRiver = right - groups.coins.getChildren().at(-1).x;
+    return {
+      isGem: gem.isGem,
+      fromWall: wall - gem.x,
+      up: Math.round((ground - gem.y) / 10),
+      fromRiver,
+    };
   });
-  expect(gem).toEqual({ isGem: true, fromWall: 76, up: 4 });
+  expect(gem).toEqual({ isGem: true, fromWall: 76, up: 4, fromRiver: 76 });
   await page.waitForTimeout(600);
 
   // Walk into the freed villager.
@@ -105,7 +131,8 @@ test('beating the Ghat boss opens the next portal and leaves his shadow behind',
     scene.player.body.reset(captive.trigger.x, captive.trigger.y);
   });
 
-  await expect.poll(() => levelId(page), { timeout: 8000 }).toBe('hub');
+  // About 4 s of play, but twice that with all tests running at once.
+  await expect.poll(() => levelId(page), { timeout: 15000 }).toBe('hub');
   const portals = await page.evaluate(() =>
     (window as { __DECODIFY__?: any }).__DECODIFY__.scene
       .getScene('Game')
