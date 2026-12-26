@@ -2,19 +2,25 @@ import { animKey, CREATURES, fitBody, type CreatureId } from '@/core/creatures';
 import { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
+const SLIME = { scale: 1.3, speed: 40 };
+
 /**
  * The level roster, built on the Monsters Creatures Fantasy art:
  *   Slime  (Ghat)     slow, tanky, hops over gaps
  *   Rat    (Grove)    patrols, then charges when it sees you
  *   Bat    (Grove)    flies, swoops at you, hangs still for a moment, returns to its roost
  *   Passing bat (Thicket)  comes out of the dark, swoops through you once and is gone
- *   Mimic  (Keep)     a closed chest until you get close, then chases
+ *   Mimic  (Thicket, Keep)  a slime like the others until you get close, then chases
  */
 abstract class Creature extends Enemy {
   protected dir = -1;
+  /** Where the map put it, px. */
+  protected readonly homeX: number;
+  private nextHop = 0;
 
   constructor(scene: GameScene, x: number, y: number, id: CreatureId, scale: number) {
     super(scene, x, y, CREATURES[id].key, 0);
+    this.homeX = x;
     this.setScale(scale);
     fitBody(this, id);
     // Feet on the floor of the spawn tile.
@@ -39,32 +45,45 @@ abstract class Creature extends Enemy {
   protected patrol(speed: number): void {
     if (this.body.blocked.left) this.dir = 1;
     if (this.body.blocked.right) this.dir = -1;
-    const level = this.game.level;
-    if (level && this.body.blocked.down) {
-      const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
-      if (!level.isSolidAt(aheadX, this.body.bottom + 4)) this.dir *= -1;
-    }
+    if (this.game.level && this.body.blocked.down && !this.groundAhead()) this.dir *= -1;
     this.setVelocityX(this.dir * speed);
     this.setFlipX(this.dir < 0);
+  }
+
+  /** Does the ground go on in the direction it faces? A thin platform does not count. */
+  protected groundAhead(): boolean {
+    const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
+    return this.game.level.isSolidAt(aheadX, this.body.bottom + 4);
+  }
+
+  /** The way of a slime: slowly, with a hop now and then, and at most `strays` px from its home. */
+  protected crawl(time: number, strays: number): void {
+    const away = this.x - this.homeX;
+    if (Math.abs(away) > strays) this.dir = -Math.sign(away);
+    this.patrol(SLIME.speed);
+    if (this.body.blocked.down && time > this.nextHop) {
+      this.nextHop = time + 1800 + Math.random() * 900;
+      this.setVelocityY(-360);
+    }
   }
 }
 
 export class Slime extends Creature {
-  private nextHop = 0;
-
-  constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, 'slime', 1.3);
+  /** `strays`: how far it goes from its place, px. Without it, as far as its ground goes. */
+  constructor(
+    scene: GameScene,
+    x: number,
+    y: number,
+    private strays = Infinity,
+  ) {
+    super(scene, x, y, 'slime', SLIME.scale);
     this.hp = 3;
     this.points = 120;
     this.drop = 3;
   }
 
   protected tick(time: number): void {
-    this.patrol(40);
-    if (this.body.blocked.down && time > this.nextHop) {
-      this.nextHop = time + 1800 + Math.random() * 900;
-      this.setVelocityY(-360);
-    }
+    this.crawl(time, this.strays);
   }
 }
 
@@ -102,7 +121,6 @@ const BAT = {
 const PASSING = { climbMs: 500, fadeMs: 400 };
 
 export class Bat extends Creature {
-  private homeX: number;
   private homeY: number;
   private swoopUntil = 0;
   private hangUntil = 0;
@@ -111,7 +129,6 @@ export class Bat extends Creature {
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, 'bat', 1);
     this.body.setAllowGravity(false);
-    this.homeX = x;
     this.homeY = y;
     this.y = y;
     this.hp = 2;
@@ -155,9 +172,11 @@ export class Bat extends Creature {
 
 /**
  * A bat that swoops a single time, through where the hero stands and up again, and is gone.
- * A hit stops it for a moment, so the hero can finish it.
+ * A hit stops it for a moment, so the hero can finish it. That takes some skill, so it pays well.
  */
 export class PassingBat extends Bat {
+  override drop = 5;
+  override gemChance = 0.2;
   /**
    * Ms until it reaches the hero, and until it flies off. Counted in frame deltas, like its
    * flight, or on a slow computer it would turn away before it gets there.
@@ -211,41 +230,54 @@ export class PassingBat extends Bat {
   }
 }
 
+/** It takes its true shape when the hero is this close, px. Until then it stays by its place. */
+const MIMIC = { sight: 170, strays: 48, chase: 115 };
+
+/** One of the slimes, to all appearances, until the hero comes close. */
 export class Mimic extends Creature {
-  private awake = false;
+  private revealed = false;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, 'mimic', 1.2);
+    super(scene, x, y, 'slime', SLIME.scale);
     this.hp = 5;
     this.points = 200;
     this.drop = 5;
     this.contactDamage = 2;
-    this.anims.stop();
-    this.setFrame(0);
   }
 
-  protected tick(): void {
+  protected tick(time: number): void {
     const { dx, dist } = this.sense();
-    if (!this.awake) {
-      this.setVelocityX(0);
-      if (dist < 170) {
-        this.awake = true;
-        this.anims.play(animKey('mimic'));
-        this.setVelocityY(-260);
-      }
+    if (!this.revealed && dist < MIMIC.sight) this.reveal();
+    if (!this.revealed) {
+      this.crawl(time, MIMIC.strays);
       return;
     }
     if (Math.abs(dx) > 8) this.dir = Math.sign(dx);
-    this.patrol(115);
+    // At the end of its ground, or before a wall, it waits for him. To turn back would make it tremble.
+    const { center, halfWidth, blocked } = this.body;
+    const wall = this.game.level.isSolidAt(center.x + this.dir * (halfWidth + 12), center.y);
+    if (blocked.down && (wall || !this.groundAhead())) {
+      this.setVelocityX(0);
+      this.setFlipX(this.dir < 0);
+    } else this.patrol(MIMIC.chase);
+  }
+
+  /** The slime bursts, and the mimic leaps out of it, with its feet where the slime stood. */
+  private reveal(): void {
+    this.revealed = true;
+    const feet = this.body.bottom;
+    const { key, body, frame } = CREATURES.mimic;
+    this.setTexture(key, 0).setScale(1.2);
+    fitBody(this, 'mimic');
+    this.y = feet - this.scaleY * (body.y + body.h - frame / 2);
+    this.body.updateFromGameObject();
+    if (this.scene.anims.exists(animKey('mimic'))) this.play(animKey('mimic'));
+    this.setVelocityY(-260);
+    this.game.burst(this.x, this.y, 0x4cc25a, 14); // the green of the slime
   }
 
   protected override onHurt(fromX: number): void {
-    // Hit while still a chest: wake up (start the animation, or it would chase
-    // you frozen on its closed frame).
-    if (!this.awake) {
-      this.awake = true;
-      this.anims.play(animKey('mimic'));
-    }
+    if (!this.revealed) this.reveal();
     super.onHurt(fromX);
   }
 }

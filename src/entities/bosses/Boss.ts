@@ -246,6 +246,7 @@ export class Boss extends Enemy {
     else {
       run.foe = this.id; // from now on the hero's death is his
       this.say(bossLine(this.id, run));
+      bus.emit('boss:woke', { id: this.id });
     }
     this.showHp();
     this.scene.cameras.main.shake(260, 0.006);

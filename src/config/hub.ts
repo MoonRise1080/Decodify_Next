@@ -3,7 +3,7 @@
  * art is repainted, update these positions with it.
  *
  * The art is 2880x540 (48:9): three 960-wide screens.
- *   0-960     campsite, where the player spawns
+ *   0-960     campsite, where the player spawns (after a death: `wakeX`)
  *   960-1920  the three shops (rundown in `bg-hub`)
  *   1920-2880 four portals: I is open (The Drowned Ghat), II-IV are broken mirrors
  *
@@ -16,6 +16,8 @@ export const HUB = {
   height: 540,
   floorY: 480,
   spawnX: 420,
+  /** Where he wakes after a death: past the shops and before the portals, clear of both triggers. */
+  wakeX: 1928,
   shopScreenX: 960,
   /** Shop centre x and the half-width of its building (sign and awning included). */
   shops: {

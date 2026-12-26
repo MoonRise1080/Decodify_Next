@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { HUB } from '@/config/hub';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { bindMuteToggle, playMusic, playSfx } from '@/core/audio';
@@ -24,8 +25,10 @@ import { LEVEL_REWARD, type LevelId } from '@/config/run';
 import { Coin } from '@/entities/Coin';
 import type { Captive } from '@/entities/Captive';
 import { Gem } from '@/entities/Gem';
+import { Approach } from '@/systems/Approach';
 import { Darkness } from '@/systems/Darkness';
 import { HubShops } from '@/systems/HubShops';
+import { Leaves } from '@/systems/Leaves';
 import { revisitLevel } from '@/systems/Revisit';
 import { run } from '@/systems/RunState';
 
@@ -49,6 +52,8 @@ interface GameSceneData {
   levelId?: string;
   /** Toast shown on arrival (death / victory messages in the Hub). */
   message?: string;
+  /** Where the hero appears, px. Without it, at the `playerStart` of the level. */
+  spawnX?: number;
 }
 
 /**
@@ -72,6 +77,8 @@ export class GameScene extends Phaser.Scene {
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
   private darkness?: Darkness;
+  private leaves?: Leaves;
+  private approach?: Approach;
   private hubShops?: HubShops;
   private safe = { x: 0, y: 0 };
   private nextSafeAt = 0;
@@ -112,7 +119,12 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = TUNING.gravity;
 
     const theme = resolveTheme(def.theme);
-    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    createBackground(
+      this,
+      theme,
+      (def.map[0]?.length ?? 0) * GAME.TILE_SIZE,
+      def.map.length * GAME.TILE_SIZE,
+    );
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
@@ -128,6 +140,7 @@ export class GameScene extends Phaser.Scene {
     this.level.build();
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    spawn.x = data.spawnX ?? spawn.x;
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.safe = { x: spawn.x, y: spawn.y };
 
@@ -137,6 +150,11 @@ export class GameScene extends Phaser.Scene {
 
     const offBoss = bus.on('boss:defeated', ({ id, shadow }) => this.onBossDefeated(id, shadow));
     this.events.once('shutdown', offBoss);
+    // The last fight has its own music.
+    const offWoke = bus.on('boss:woke', ({ id }) => {
+      if (id === 'haradhon') playMusic(this, 'bgm-final-boss');
+    });
+    this.events.once('shutdown', offWoke);
     if (data.message) {
       const message = data.message;
       this.time.delayedCall(900, () => bus.emit('toast', { text: message }));
@@ -144,6 +162,8 @@ export class GameScene extends Phaser.Scene {
 
     this.setupCamera();
     this.setupCollisions();
+    this.leaves = theme.leaves ? new Leaves(this) : undefined;
+    this.approach = def.lastDrop ? new Approach(this, def.lastDrop) : undefined;
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id, hint: def.hint });
@@ -163,8 +183,6 @@ export class GameScene extends Phaser.Scene {
 
     if (def.id === 'hub') {
       playMusic(this, 'bgm-hub');
-    } else if (def.theme === 'castle') {
-      playMusic(this, 'bgm-final-boss');
     } else {
       playMusic(this, 'bgm-boss');
     }
@@ -189,6 +207,8 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
     this.darkness?.update();
+    this.leaves?.update(delta);
+    this.approach?.update();
     if (!this.hubShops?.update()) this.updatePortals();
     this.updateCaptives();
     this.trackSafeGround(time);
@@ -304,6 +324,10 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(60, 0.003);
     if (!killed) return;
     gameState.addScore(enemy.points);
+    if (Math.random() < enemy.gemChance) {
+      new Gem(this, enemy.x, enemy.y - 10);
+      return;
+    }
     for (let i = 0; i < enemy.drop; i++) {
       new Coin(this, enemy.x + (i - (enemy.drop - 1) / 2) * 18, enemy.y - 10);
     }
@@ -331,6 +355,8 @@ export class GameScene extends Phaser.Scene {
   private trackSafeGround(time: number): void {
     const body = this.player.body;
     if (time < this.nextSafeAt || !body.blocked.down) return;
+    // While he blinks he may be standing in spikes. From there he would run on, spike by spike.
+    if (this.player.isInvulnerable(time)) return;
     this.nextSafeAt = time + 250;
     const level = this.level;
     const foot = body.bottom + 4;
@@ -373,14 +399,16 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * A boss leaves a gem beside the hero: at the height of the ground he last stood on, as he may
-   * be in mid-air, and on the side without a wall. The steps are smaller than a tile, so a thin
-   * wall is not skipped.
+   * be in mid-air, and on the side without a wall or a drop. The steps are smaller than a tile, so
+   * a thin wall is not skipped.
    */
   private dropGem(): void {
     const { x } = this.player;
     const y = Math.max(this.player.y, this.safe.y) - 40;
     const walled = [20, 45, 70].some((dx) => this.level.isSolidAt(x + dx, y));
-    new Gem(this, x + (walled ? -60 : 60), y);
+    const floor = y + 40 + (this.player.body.bottom - this.player.y) + 8;
+    const drop = !this.level.isSolidAt(x + 70, floor);
+    new Gem(this, x + (walled || drop ? -60 : 60), y);
   }
 
   private updateCaptives(): void {
@@ -436,7 +464,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  /** Death: play the hero's death, then he wakes in the Hub with his powers but few coins. */
+  /** Death: play the hero's death, then he wakes by the Hub's portals, with his powers but few coins. */
   private runDeath(): void {
     if (this.dying || this.finished) return;
     this.dying = true;
@@ -450,6 +478,7 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
         this.scene.start(SCENES.GAME, {
           levelId: 'hub',
+          spawnX: HUB.wakeX,
           message: `${STORY.death} Kept ${kept} coins, lost ${lost}. Your powers, shops and portals remain.`,
         });
       });
@@ -559,7 +588,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

@@ -1,15 +1,15 @@
 import Phaser from 'phaser';
-import { DEPTH } from '@/config/game';
+import { DEPTH, GAME } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
-import type { LevelDef, ThemeName, TileKind } from '@/types';
+import type { LevelDef, Theme, ThemeName, TileKind } from '@/types';
 
 /**
  * Sneak peek of a level, shown in a hub portal's mirror once the portal opens.
  *
  * The hub art paints portals II-IV as broken mirrors. When one of them opens,
- * this covers the broken glass with a small view of its level: the theme's sky
- * and scenery, plus a real slice of the level's map (one tile = 4 px).
- * Built once per level as a canvas texture, no image assets needed.
+ * this covers the broken glass with a small view of its level: its painted
+ * backdrop (or the theme's sky and scenery, if it has none), plus a real slice
+ * of the level's map (one tile = 6 px). Built once per level as a canvas texture.
  */
 
 /** Mirror opening of every hub arch, in px (measured from `bg-hub`). */
@@ -23,6 +23,9 @@ export const MIRROR = {
 const TILE = 6;
 /** Map rows shown, counted up from the bottom of the level. */
 const ROWS = 12;
+
+/** The share of solid ground above which one big block fills the mirror. */
+const MAX_SOLID = 0.4;
 
 /** First map row shown (the lower part of the level, where the ground is). */
 const firstRow = (level: LevelDef) => Math.max(0, level.map.length - ROWS);
@@ -56,7 +59,7 @@ function rng(seed: number): () => number {
   return () => (s = (s * 9301 + 49297) % 233280) / 233280;
 }
 
-/** The 17-column window of the map with the most going on (platforms, hazards). */
+/** The window of the map with the most going on (platforms, hazards), and not just solid ground. */
 function pickWindow(level: LevelDef, cols: number): number {
   const width = level.map[0]?.length ?? 0;
   const rows = level.map.length;
@@ -65,15 +68,17 @@ function pickWindow(level: LevelDef, cols: number): number {
   let bestScore = -1;
   for (let x0 = 1; x0 + cols < width - 1; x0++) {
     let score = 0;
+    let solid = 0;
     for (let y = y0; y < rows; y++) {
       for (let x = x0; x < x0 + cols; x++) {
         const kind = level.legend[level.map[y][x]];
         if (!kind) continue;
+        if (kind === 'solid') solid++;
         if (kind !== 'solid') score += 2;
         else if (y < rows - 2) score += 1; // raised ground and floating blocks
       }
     }
-    if (score > bestScore) {
+    if (score > bestScore && solid <= MAX_SOLID * cols * (rows - y0)) {
       bestScore = score;
       best = x0;
     }
@@ -81,12 +86,31 @@ function pickWindow(level: LevelDef, cols: number): number {
   return best;
 }
 
+/** The colour of the painted ground. */
+const SOIL = 0x231f19;
+
 const HAZARD: Partial<Record<TileKind, number>> = {
   water: 0x3fa9d6,
   spike: 0xd8dde6,
   thorns: 0x6b8f3a,
   spring: 0xf2c14e,
 };
+
+/** The stage's painted backdrop, as it looks from its lowest place. False if it has none. */
+function drawBackdrop(ctx: Ctx, textures: Phaser.Textures.TextureManager, theme: Theme): boolean {
+  const layers = theme.layers ?? [];
+  if (!layers.length || !layers.every(({ key }) => textures.exists(key))) return false;
+  const scale = MIRROR.height / GAME.HEIGHT;
+  const seen = MIRROR.width / scale;
+  ctx.imageSmoothingEnabled = true; // much smaller than painted: without it, only stray pixels are left
+  for (const { key, y } of layers) {
+    const image = textures.get(key).getSourceImage() as HTMLImageElement;
+    const { height } = image;
+    ctx.drawImage(image, 0, 0, seen, height, 0, y * scale, MIRROR.width, height * scale);
+  }
+  ctx.imageSmoothingEnabled = false;
+  return true;
+}
 
 /** Theme scenery behind the terrain: hills, trees, towers or waves. */
 function drawScenery(ctx: Ctx, name: ThemeName, horizon: number): void {
@@ -171,7 +195,7 @@ function drawTerrain(ctx: Ctx, level: LevelDef): void {
   const y0 = firstRow(level);
   const x0 = pickWindow(level, cols);
   const top = MIRROR.height - (rows - y0) * TILE;
-  const dirt = mix(theme.hillNear, 0x1a120c, 0.7);
+  const dirt = theme.layers ? SOIL : mix(theme.hillNear, 0x1a120c, 0.7);
   const grass = mix(theme.accent, 0xffffff, 0.15);
   const kindAt = (x: number, y: number) => level.legend[level.map[y]?.[x] ?? '.'];
 
@@ -207,15 +231,23 @@ function drawTerrain(ctx: Ctx, level: LevelDef): void {
   }
 }
 
-function drawPeek(ctx: Ctx, level: LevelDef): void {
-  const name = level.theme ?? 'meadow';
-  const theme = resolveTheme(name);
-  const { width: w, height: h } = MIRROR;
-  const dark = Boolean(theme.dark);
+function drawPeek(ctx: Ctx, textures: Phaser.Textures.TextureManager, level: LevelDef): void {
+  const theme = resolveTheme(level.theme ?? 'meadow');
 
   ctx.save();
   archPath(ctx);
   ctx.clip();
+
+  if (!drawBackdrop(ctx, textures, theme)) drawSky(ctx, level, theme);
+  drawTerrain(ctx, level);
+  drawGlass(ctx);
+  ctx.restore();
+}
+
+/** Sky and scenery in the colours of a theme without a painted backdrop. */
+function drawSky(ctx: Ctx, level: LevelDef, theme: Theme): void {
+  const { width: w, height: h } = MIRROR;
+  const dark = Boolean(theme.dark);
 
   // Sky, lighter toward the horizon.
   const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -235,10 +267,12 @@ function drawPeek(ctx: Ctx, level: LevelDef): void {
     ctx.fillRect(10, 36, 10, 2);
   }
 
-  drawScenery(ctx, name, h - (level.map.length - firstRow(level)) * TILE + 18);
-  drawTerrain(ctx, level);
+  drawScenery(ctx, level.theme ?? 'meadow', h - (level.map.length - firstRow(level)) * TILE + 18);
+}
 
-  // Glass: a portal-blue veil, two highlights and a soft dark rim.
+/** Glass: a portal-blue veil, two highlights and a soft dark rim. */
+function drawGlass(ctx: Ctx): void {
+  const { width: w, height: h } = MIRROR;
   ctx.fillStyle = css(0x7fe0ff, 0.08);
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = css(0xffffff, 0.22);
@@ -253,8 +287,6 @@ function drawPeek(ctx: Ctx, level: LevelDef): void {
   ctx.strokeStyle = css(0x0b1420, 0.45);
   ctx.lineWidth = 3;
   ctx.stroke();
-
-  ctx.restore();
 }
 
 /** Texture key of a level's peek, built on first use. */
@@ -265,7 +297,7 @@ export function peekTexture(scene: Phaser.Scene, level: LevelDef): string {
   if (!texture) return key;
   const ctx = texture.getContext();
   ctx.imageSmoothingEnabled = false;
-  drawPeek(ctx, level);
+  drawPeek(ctx, scene.textures, level);
   texture.refresh();
   return key;
 }

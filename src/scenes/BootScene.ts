@@ -88,6 +88,9 @@ export class PreloadScene extends Phaser.Scene {
   }
 }
 
+/** The snow behind the small texts is as light as they are. */
+const OUTLINE = { stroke: '#2a1018', strokeThickness: 4 };
+
 const FOOTER = 'Prototype build   ·   R twice resets saved progress';
 
 export class TitleScene extends Phaser.Scene {
@@ -134,6 +137,7 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: GAME.FONT,
         fontSize: '14px',
         color: '#eaf3ff',
+        ...OUTLINE,
         align: 'center',
         wordWrap: { width: 720 },
       })
@@ -155,6 +159,7 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: GAME.FONT,
         fontSize: '24px',
         color: '#ffd166',
+        ...OUTLINE,
       })
       .setOrigin(0.5)
       .setShadow(0, 3, '#00000066', 6);
@@ -168,6 +173,7 @@ export class TitleScene extends Phaser.Scene {
           fontFamily: GAME.MONO,
           fontSize: '13px',
           color: '#dbe7ff',
+          ...OUTLINE,
         },
       )
       .setOrigin(0.5);
@@ -177,6 +183,7 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
+        ...OUTLINE,
       })
       .setOrigin(0.5);
 

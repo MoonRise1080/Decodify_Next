@@ -69,24 +69,24 @@ To test any world in seconds: **Title → `L` → `U` → pick a card**.
 | # | Level (id) | Setting and mechanic | Enemies | Boss | Caged villager |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued |
-| I | The Drowned Ghat (`ghat`) | River banks; cursed water pits burn on touch; moving raft | Slime, Rat | **Youngest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
-| II | The Pale Grove (`grove`) | Light forest; springs to the canopy, spike pits, moving platform | Rat, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge |
-| III | The Black Thicket (`thicket`) | Deep forest in darkness: you only see a circle of light around the hero; thorn pits | Bat, Slime, Rat, Mimic | **Eldest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut |
-| IV | Haradhon's Keep (`keep`) | Castle; spike pits, moving platforms, chests that bite | Mimic, Rat, Bat | **Haradhon, Vessel of the Curse** (crowned king: three-swing combos, and his sons' leap and charge; calls their shadows, then strikes from the dark) | none: ending scene |
+| I | The Drowned Ghat (`ghat`) | River banks in daylight, with a castle on a hill beyond the water; cursed water pits burn on touch; the way leads down from a cliff, over thin platforms and gliding paddles | Slime, Rat | **Youngest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
+| II | The Pale Grove (`grove`) | Orange woods on a pale, windy autumn day, made for running: long flat stretches, springs up to the canopy, spike pits, a gliding paddle | Rat, Slime, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge |
+| III | The Black Thicket (`thicket`) | A misty wood in darkness: you only see a circle of light around the hero. Paddles over thorn pits, and roads that look right but lead nowhere or back; a wrong turn costs time, never health, and ends at a small trove, but where the road forks, more coins lie on the right one | Bat, Slime, Mimic | **Eldest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut |
+| IV | Haradhon's Keep (`keep`) | The snowy way up to the castle, under a red evening: two spike pits with gliding paddles and a lift, a horde on each step, a long drop, then an empty, silent walk past torches and graves until Haradhon wakes | Slime hordes, Mimic | **Haradhon, Vessel of the Curse** (crowned king: three-swing combos, and his sons' leap and charge; calls their shadows, then strikes from the dark) | none: ending scene |
 
 The two starter levels were replaced by these five.
 
 ### Custom mechanics and entities
 
 - **Roguelike run.** Every run starts in the village. Only Portal I is open at first; each cleared world opens the next portal.
-- **Death rule.** At 0 HP the hero dies and wakes in the village. **Gems are lost and only 10% of your coins are kept.** Your ability levels, open shops and open portals stay until you start a new run.
+- **Death rule.** At 0 HP the hero dies and wakes in the village, between the shops and the portals. **Gems are lost and only 10% of your coins are kept.** Your ability levels, open shops and open portals stay until you start a new run.
 - **Boss → cage → rescue.** Each son keeps a villager in a cage. When the boss falls, the cage opens; touch the villager to free them and finish the world.
 - **Return visits.** In a world you already cleared, the son's **shadow** waits: black with red eyes, twice his health, 25% faster, and he drops a gem each time. The fight is optional: a portal at the far end takes you back to the village (`F`). A shadow's health also grows with your damage upgrades, at half the rate.
 - **Powers on rescue.** World I grants **Speed**, World II grants **Damage**, and World III grants a big **Max HP** boost (+3 levels).
 - **Shops.** A rescued villager reopens their shop in the village, with a trader at the counter.
   - Coins buy a **normal boost** (+1 level; price = 8 × current level).
   - A gem buys a **double boost** (+2 levels).
-  - Each world hides one gem, and every son and every shadow drops one.
+  - Each world hides one gem, and every son and every shadow drops one. Now and then a bat that swoops only once does, too.
 - **Abilities** (up to level 8):
   - Speed: +10% run speed per level.
   - Damage: +0.5 attack damage per level.
@@ -95,8 +95,8 @@ The two starter levels were replaced by these five.
 - **Enemies with health.** Every enemy has HP, flashes and is knocked back when hit, and drops coins.
   - **Slime:** hops over gaps.
   - **Rat:** charges when it sees you.
-  - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost. In the Thicket it comes out of the dark, swoops through you once and is gone.
-  - **Mimic:** sleeps as a chest until you come close.
+  - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost. In the Thicket it comes out of the dark, swoops through you once and is gone. Two in the Grove, beside springs, also swoop only once. Bring one of these down and it drops 5 coins, or one time in five a gem instead.
+  - **Mimic:** looks and moves like a slime until you come close.
 - **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he speaks, and his HP bar appears.
   - **They know how often you died.** The Youngest mocks you for every death so far, the Middle Son and the Eldest for each time their younger brothers killed you. Haradhon quietly counts how often you could have spared his sons, and came back instead. The lines change as the number grows, and when you return to the same boss.
   - **Warning:** before every attack he holds his wind-up under a red mark, and a red glow on the ground shows exactly where the attack will land. An attack that sends ghosts along the ground has a violet ghost mark instead, and violet arrows show where they will run.
@@ -146,9 +146,9 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | Enemies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
 | Bosses: Youngest, Middle and Eldest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2*, and the shadows are recoloured from the same sheets | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
-| Village hub art, and the ground of the levels | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tile is cut from that image | Use in games allowed; redistributing the raw files is not, so only the composed image and that cut ship |
+| Village hub art, the ground and moving platforms of the levels, the backgrounds of the levels and the title, the Ghat's water, the Grove's leaves, and the Keep's torches, statues and graves | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tiles, the platforms, the layers of the backgrounds, the leaves and the statues are cut or put together from pieces of the same packs | Use in games allowed; redistributing the raw files is not, so only the composed and cut images ship |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |
-| Coins, gem, hazards, moving platforms, level backgrounds | Drawn in code at runtime | Part of this project |
+| Coins, gem, other hazards | Drawn in code at runtime | Part of this project |
 
 ## Hackathon rules and judging
 

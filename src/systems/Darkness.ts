@@ -4,8 +4,8 @@ import type { GameScene } from '@/scenes/GameScene';
 
 /** How far the hero sees, px: enough to see a boss before he wakes (`wake` in content/bosses.ts). */
 const SIGHT = 230;
-/** How dark the rest is, from 0 to 1. */
-const SHADE = 0.88;
+/** How dark the rest is, from 0 to 1. Any less, and the pale mist of the Thicket shows its roads. */
+const SHADE = 0.97;
 
 /** Only a circle of light around the hero is visible: the Thicket, and Haradhon's attacks. */
 export class Darkness {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { HUB } from '@/config/hub';
 import { STORY } from '@/content/story';
 import { bossLine } from '@/systems/BossLines';
 
@@ -10,8 +11,8 @@ import { bossLine } from '@/systems/BossLines';
  * his shadow waits in the cleared level and gives a gem,
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
  * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
- * his sons and strikes from the dark first, and that a bat pauses after its swoop, or
- * is gone in the Thicket — all without a runtime error.
+ * his sons and strikes from the dark first, that a bat pauses after its swoop, or
+ * is gone in the Thicket, and that nobody gets through spikes heart by heart — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -83,19 +84,45 @@ test('beating the Ghat boss opens the next portal and leaves his shadow behind',
   await expect.poll(() => levelId(page)).toBe('ghat');
 
   // Defeat the boss through the same path the hero's combo uses, with the hero high in the air
-  // by the right wall: the gem must not land out of reach, in the wall or behind it.
+  // by a wall: the gem must not land out of reach, in the wall or behind it, nor over the river.
   const gem = await page.evaluate(() => {
     const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
     const { player, level, groups } = scene;
     const boss = groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
-    const wall = level.widthPx - level.tileSize;
-    const ground = player.y;
+    const tile = level.tileSize;
+    const top = (col: number) => {
+      let row = 0;
+      while (row < level.heightTiles && !level.isSolidAt((col + 0.5) * tile, (row + 0.5) * tile))
+        row++;
+      return row;
+    };
+    // The first ground with a wall of two tiles or more to its right.
+    let col = 1;
+    while (col < level.widthTiles && !(top(col) < level.heightTiles && top(col) - top(col + 1) > 1))
+      col++;
+    const wall = (col + 1) * tile;
+    // Measured before he is moved: his body only follows in the next frame.
+    const feet = player.body.bottom - player.y;
+    const ground = top(col) * tile - feet;
+    scene.safe = { x: wall - 40, y: ground };
     player.body.reset(wall - 16, ground - 100);
     boss.hit(boss.hp, player.x);
     const gem = groups.coins.getChildren().at(-1);
-    return { isGem: gem.isGem, fromWall: wall - gem.x, up: Math.round((ground - gem.y) / 10) };
+
+    // The same at the end of the boss's ground, where the river begins.
+    const { right, floor } = boss.arena;
+    scene.safe = { x: right - 40, y: floor - feet - 1 };
+    player.body.reset(right - 16, scene.safe.y);
+    scene.dropGem();
+    const fromRiver = right - groups.coins.getChildren().at(-1).x;
+    return {
+      isGem: gem.isGem,
+      fromWall: wall - gem.x,
+      up: Math.round((ground - gem.y) / 10),
+      fromRiver,
+    };
   });
-  expect(gem).toEqual({ isGem: true, fromWall: 76, up: 4 });
+  expect(gem).toEqual({ isGem: true, fromWall: 76, up: 4, fromRiver: 76 });
   await page.waitForTimeout(600);
 
   // Walk into the freed villager.
@@ -105,7 +132,8 @@ test('beating the Ghat boss opens the next portal and leaves his shadow behind',
     scene.player.body.reset(captive.trigger.x, captive.trigger.y);
   });
 
-  await expect.poll(() => levelId(page), { timeout: 8000 }).toBe('hub');
+  // About 4 s of play, but twice that with all tests running at once.
+  await expect.poll(() => levelId(page), { timeout: 15000 }).toBe('hub');
   const portals = await page.evaluate(() =>
     (window as { __DECODIFY__?: any }).__DECODIFY__.scene
       .getScene('Game')
@@ -184,7 +212,7 @@ async function goTo(page: Page, level: string): Promise<void> {
   }, level);
 }
 
-test.describe('bosses and bats', () => {
+test.describe('bosses, bats and spikes', () => {
   test.describe.configure({ mode: 'parallel' });
 
   for (const [level, boss] of [
@@ -364,6 +392,12 @@ test.describe('bosses and bats', () => {
       (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').damagePlayer(99),
     );
     await expect.poll(() => levelId(page), { timeout: 10_000 }).toBe('hub');
+    // Between the last shop and the first portal, not at the campsite.
+    const wokeAt = await page.evaluate(
+      () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').player.x,
+    );
+    expect(wokeAt).toBeGreaterThan(HUB.shops.health.x + HUB.shops.health.halfWidth);
+    expect(wokeAt).toBeLessThan(HUB.portals[0] - 56); // half an arch
     const once = { deaths: 1, deathsTo: { ...deathsTo, son1: 1 } };
     await goTo(page, 'ghat');
     expect(bossLine('son1', once)).not.toBe(first);
@@ -488,13 +522,37 @@ test.describe('bosses and bats', () => {
   test('a bat of the Thicket swoops through the hero once and is gone', async ({ page }) => {
     const errors = collectErrors(page);
     await enterLevel(page, 'thicket');
+
+    // Two others are struck down: one leaves five coins, the other a gem. One in five does.
+    const loot = await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const { enemies, coins } = scene.groups;
+      const bats = enemies.getChildren().filter((e: any) => e.texture.key === 'enemy-bat');
+      const { random } = Math;
+      const left = [0.21, 0.19].map((roll) => {
+        const before = coins.getLength();
+        Math.random = () => roll;
+        scene.strikeEnemy(bats.pop(), 99);
+        return coins
+          .getChildren()
+          .slice(before)
+          .map((coin: any) => Boolean(coin.isGem));
+      });
+      Math.random = random;
+      return left;
+    });
+    expect(loot).toEqual([Array(5).fill(false), [true]]);
+
     await page.evaluate(() => {
       const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
       const enemies = [...scene.groups.enemies.getChildren()];
       const bat = enemies.find((enemy: any) => enemy.texture.key === 'enemy-bat');
       for (const enemy of enemies) if (enemy !== bat) enemy.destroy();
       const { body } = scene.player;
-      body.reset(bat.x + 200, 480 - (body.bottom - scene.player.y) - 1);
+      // On the ground where the stage begins.
+      const { map, playerStart } = scene.levelDef;
+      const floor = map.findIndex((row: string) => row[playerStart.x] === '#') * 32;
+      body.reset(bat.x + 200, floor - (body.bottom - scene.player.y) - 1);
       const swoop = { from: bat.x, to: 0, hurt: 0 };
       scene.damagePlayer = () => swoop.hurt++;
       scene.events.on('update', () => bat.active && (swoop.to = bat.x));
@@ -504,6 +562,30 @@ test.describe('bosses and bats', () => {
     const { from, to, hurt } = await page.evaluate(() => (window as { swoop?: any }).swoop);
     expect(to - from, 'flies on past the hero').toBeGreaterThan(230);
     expect(hurt).toBeGreaterThan(0);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('nobody gets through spikes heart by heart', async ({ page }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'grove');
+    await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      for (const enemy of [...scene.groups.enemies.getChildren()]) enemy.destroy();
+      const { map } = scene.levelDef;
+      const row = map.findIndex((line: string) => line.includes('^'));
+      const edge = map[row].indexOf('^') * 32;
+      const { body } = scene.player;
+      body.reset(edge - 90, (row + 1) * 32 - (body.bottom - scene.player.y) - 1);
+      const spikes = { edge, backTo: [] as number[] };
+      scene.damagePlayer = () => spikes.backTo.push(scene.safe.x);
+      Object.assign(window, { spikes });
+    });
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(() => (window as { spikes?: any }).spikes.backTo.length >= 4);
+    await page.keyboard.up('ArrowRight');
+    const { edge, backTo } = await page.evaluate(() => (window as { spikes?: any }).spikes);
+    // He blinks after a hit and runs on into the spikes. He is still put back to where they begin.
+    for (const x of backTo) expect(x).toBeLessThan(edge);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 });

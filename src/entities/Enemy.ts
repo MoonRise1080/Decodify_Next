@@ -22,6 +22,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   contactDamage = 1;
   /** Coins dropped on death. */
   drop = 2;
+  /** Chance that it drops a gem instead of its coins, from 0 to 1. */
+  gemChance = 0;
   /** How long a non-fatal hit freezes the enemy in place, ms. */
   stunMs = 600;
   /** Nothing hits it, and it hurts nobody. */
