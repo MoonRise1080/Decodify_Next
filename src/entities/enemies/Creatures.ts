@@ -9,7 +9,7 @@ const SLIME = { scale: 1.3, speed: 40 };
  *   Slime  (Ghat)     slow, tanky, hops over gaps
  *   Rat    (Grove)    patrols, then charges when it sees you
  *   Bat    (Grove)    flies, swoops at you, hangs still for a moment, returns to its roost
- *   Passing bat (Thicket)  comes out of the dark, swoops through you once and is gone
+ *   Passing bat (Grove, Thicket)  glows golden, swoops through you once and is gone
  *   Mimic  (Thicket, Keep)  a slime like the others until you get close, then chases
  */
 abstract class Creature extends Enemy {
@@ -126,8 +126,8 @@ export class Bat extends Creature {
   private hangUntil = 0;
   private restUntil = 0;
 
-  constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, 'bat', 1);
+  constructor(scene: GameScene, x: number, y: number, art: CreatureId = 'bat') {
+    super(scene, x, y, art, 1);
     this.body.setAllowGravity(false);
     this.homeY = y;
     this.y = y;
@@ -172,7 +172,8 @@ export class Bat extends Creature {
 
 /**
  * A bat that swoops a single time, through where the hero stands and up again, and is gone.
- * A hit stops it for a moment, so the hero can finish it. That takes some skill, so it pays well.
+ * A hit stops it for a moment, so the hero can finish it. That takes some skill, so it pays well,
+ * and its golden glow says so.
  */
 export class PassingBat extends Bat {
   override drop = 5;
@@ -183,6 +184,10 @@ export class PassingBat extends Bat {
    */
   private reachIn = 0;
   private leaveIn = Infinity;
+
+  constructor(scene: GameScene, x: number, y: number) {
+    super(scene, x, y, 'goldenBat');
+  }
 
   protected override tick(time: number, delta: number): void {
     const { velocity } = this.body;

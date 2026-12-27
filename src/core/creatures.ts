@@ -14,14 +14,17 @@ export interface CreatureArt {
   frames: number;
   fps: number;
   body: { w: number; h: number; x: number; y: number };
-  /** Placeholder colour. */
+  /** Placeholder colour, or the colour of the glow. */
   color: string;
+  /** In place of a file: the strip with this key, and a glow painted round it. */
+  glowOf?: string;
 }
 
 export const CREATURES = {
   slime: { key: 'enemy-slime', file: 'enemy-slime/walk.png', frame: 156, frames: 6, fps: 8, body: { w: 34, h: 20, x: 61, y: 68 }, color: '#4cc25a' },
   rat: { key: 'enemy-rat', file: 'enemy-rat/run.png', frame: 70, frames: 8, fps: 14, body: { w: 34, h: 16, x: 18, y: 26 }, color: '#4a4f6a' },
   bat: { key: 'enemy-bat', file: 'enemy-bat/fly.png', frame: 87, frames: 11, fps: 14, body: { w: 30, h: 22, x: 29, y: 34 }, color: '#6a2a3a' },
+  goldenBat: { key: 'enemy-bat-gold', file: '', glowOf: 'enemy-bat', frame: 87, frames: 11, fps: 14, body: { w: 30, h: 22, x: 29, y: 34 }, color: '#ffc83d' },
   mimic: { key: 'enemy-mimic', file: 'enemy-mimic/walk.png', frame: 146, frames: 6, fps: 9, body: { w: 36, h: 24, x: 55, y: 58 }, color: '#8a5a4a' },
   captive1: { key: 'captive-1', file: 'npc-captive/captive-1.png', frame: 128, frames: 6, fps: 6, body: { w: 30, h: 66, x: 48, y: 62 }, color: '#4a6a3a' },
   captive2: { key: 'captive-2', file: 'npc-captive/captive-2.png', frame: 128, frames: 7, fps: 6, body: { w: 30, h: 66, x: 48, y: 62 }, color: '#5a4a6a' },
@@ -45,17 +48,25 @@ export function bossAnimKey(look: BossLook, anim: BossAnim, warn = false): strin
   return `${look.key}-${anim}${warn ? '-warn' : ''}`;
 }
 
-/** Placeholders for missing strips + small generated textures (gem, water, thorns, warning). */
+/** Placeholders for missing strips, glowing strips + small generated textures (gem, water, thorns, warning). */
 export function createCreaturePlaceholders(scene: Phaser.Scene): void {
   for (const art of Object.values(CREATURES) as CreatureArt[]) {
     if (scene.textures.exists(art.key)) continue;
     const tex = scene.textures.createCanvas(art.key, art.frame * art.frames, art.frame);
     if (!tex) continue;
     const ctx = tex.getContext();
-    for (let i = 0; i < art.frames; i++) {
-      ctx.fillStyle = art.color;
-      const b = art.body;
-      ctx.fillRect(i * art.frame + b.x, b.y - (i % 2), b.w, b.h);
+    if (art.glowOf) {
+      // Painted once, here: a glow of Phaser's own (preFX) is worked out anew in every frame.
+      const strip = scene.textures.get(art.glowOf).getSourceImage() as CanvasImageSource;
+      ctx.shadowColor = art.color;
+      ctx.shadowBlur = 6;
+      for (let coat = 0; coat < 3; coat++) ctx.drawImage(strip, 0, 0); // one is lost in a light sky
+    } else {
+      for (let i = 0; i < art.frames; i++) {
+        ctx.fillStyle = art.color;
+        const b = art.body;
+        ctx.fillRect(i * art.frame + b.x, b.y - (i % 2), b.w, b.h);
+      }
     }
     tex.refresh();
     for (let i = 0; i < art.frames; i++) tex.add(i, 0, i * art.frame, 0, art.frame, art.frame);

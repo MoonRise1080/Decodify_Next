@@ -97,7 +97,7 @@ The two starter levels were replaced by these five.
 - **Shops.** A rescued villager reopens their shop in the village, with a trader at the counter.
   - Coins raise its **ability** by a level (8 coins for the first, rising to 60 for the last).
   - Gems improve its **skill**.
-  - Each world hides one gem, and every son and every shadow drops one. Now and then a bat that swoops only once does, too.
+  - Each world hides one gem, and every son and every shadow drops one. Now and then a golden bat does, too.
 - **The gambler.** He waits before the shops and does not think much of you. Once you have faced a boss he stands by the portals, and once the first son is beaten he makes you an offer (`F`): all your coins, on beating a shadow.
   - The Youngest's shadow pays **2 times** the bet, the Middle Son's **3 times**, the Eldest's **4 times**. The first shadow you beat counts, and the gambler pays when you talk to him.
   - Come back to the village without a beaten shadow and the bet is **lost**, whether you fought or not. Restarting or leaving once the shadow is awake loses it too. The HUD shows a running bet.
@@ -110,7 +110,8 @@ The two starter levels were replaced by these five.
 - **Enemies with health.** Every enemy has HP, flashes and is knocked back when hit, and drops coins.
   - **Slime:** hops over gaps.
   - **Rat:** charges when it sees you.
-  - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost. In the Thicket it comes out of the dark, swoops through you once and is gone. Two in the Grove, beside springs, also swoop only once. Bring one of these down and it drops 5 coins, or one time in five a gem instead.
+  - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost.
+  - **Golden bat:** swoops through you once and is gone. All bats in the Thicket, where they come out of the dark, and two beside springs in the Grove. Bring one down and it drops 5 coins, or one time in five a gem instead.
   - **Mimic:** looks and moves like a slime until you come close.
 - **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he speaks, and his HP bar appears.
   - **They know how often you died.** The Youngest mocks you for every death so far, the Middle Son and the Eldest for each time their younger brothers killed you. Haradhon quietly counts how often you could have spared his sons, and came back instead. The lines change as the number grows, and when you return to the same boss.

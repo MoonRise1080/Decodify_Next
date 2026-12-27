@@ -811,7 +811,7 @@ test.describe('bosses, bats and spikes', () => {
     const loot = await page.evaluate(() => {
       const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
       const { enemies, coins } = scene.groups;
-      const bats = enemies.getChildren().filter((e: any) => e.texture.key === 'enemy-bat');
+      const bats = enemies.getChildren().filter((e: any) => e.texture.key === 'enemy-bat-gold');
       const { random } = Math;
       const left = [0.21, 0.19].map((roll) => {
         const before = coins.getLength();
@@ -830,7 +830,7 @@ test.describe('bosses, bats and spikes', () => {
     await page.evaluate(() => {
       const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
       const enemies = [...scene.groups.enemies.getChildren()];
-      const bat = enemies.find((enemy: any) => enemy.texture.key === 'enemy-bat');
+      const bat = enemies.find((enemy: any) => enemy.texture.key === 'enemy-bat-gold');
       for (const enemy of enemies) if (enemy !== bat) enemy.destroy();
       const { body } = scene.player;
       // On the ground where the stage begins.
