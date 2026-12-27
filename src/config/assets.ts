@@ -78,6 +78,8 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'decor-grave1', file: 'decor/grave1.png' },
   { key: 'decor-grave2', file: 'decor/grave2.png' },
   { key: 'decor-grave3', file: 'decor/grave3.png' },
+  // The hero's health (ui/HealthBar.ts). Without it the bar is plain.
+  { key: 'hud-health', file: 'hud/health.png' },
   { key: 'bg-hub', file: 'backgrounds/hub.png' },
   // Shops-open copy of the Hub's middle screen. No placeholder: only drawn when
   // the file exists. Composed from the GandalfHardcore pack (see config/hub.ts).

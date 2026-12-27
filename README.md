@@ -130,7 +130,7 @@ The two starter levels were replaced by these five.
   - **In the dark** you only see a small circle around the hero, and Haradhon is gone until his mark shows where he will strike. It is quick and there is no glow: get away from him at once. Then the light returns.
   - **At 10%** he strikes from the dark three times in a row.
 - **New hazards.** Two new tile kinds, `water` and `thorns`. Hazards and pits cost 1 HP and put you back on the last safe ground.
-- **HUD.** Hearts, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero.
+- **HUD.** Your health as a golden bar with a line between the hearts, how often you died, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero.
 - **Audio.** Village, boss and final-boss music; sound effects for attacks, jumps, coins, portals and menus; mute with `M`.
 
 ### Code map (new and changed)
@@ -164,6 +164,7 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | Bosses: Youngest, Middle and Eldest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2*, and the shadows are recoloured from the same sheets | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
 | Village hub art, the ground and moving platforms of the levels, the backgrounds of the levels and the title, the Ghat's water, the Grove's leaves, and the Keep's torches, statues and graves | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tiles, the platforms, the layers of the backgrounds, the leaves and the statues are cut or put together from pieces of the same packs | Use in games allowed; redistributing the raw files is not, so only the composed and cut images ship |
+| The hero's health bar | The yellow bar of the *Hp bar* pack by [GandalfHardcore](https://gandalfhardcore.itch.io/), made longer | Same as above |
 | The gambler and the gem keeper | *Character Asset Pack* by [GandalfHardcore](https://gandalfhardcore.itch.io/), put together from its bodies, clothes and hair | Same as above |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |
 | Coins, gem, other hazards | Drawn in code at runtime | Part of this project |

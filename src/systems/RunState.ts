@@ -259,7 +259,10 @@ export class RunState {
     this.hp = Math.min(this.maxHp, this.hp + amount);
   }
 
-  /** Death: lose the gems and 90% of the coins; powers and progress stay. */
+  /**
+   * Death: lose the gems and 90% of the coins; powers and progress stay. He gets his health back when
+   * he wakes in the village (GameScene), not while he dies.
+   */
   die(): { kept: number; lost: number } {
     const kept = Math.floor(this.coins * BANK_SHARE);
     const lost = this.coins - kept;
@@ -269,7 +272,6 @@ export class RunState {
     this.coins = kept;
     this.gems = 0;
     this.purse = null; // the loss is final
-    this.hp = this.maxHp;
     return { kept, lost };
   }
 

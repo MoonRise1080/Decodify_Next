@@ -12,7 +12,8 @@ import { bossLine } from '@/systems/BossLines';
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
  * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
  * his sons and strikes from the dark first, that a bat pauses after its swoop, or
- * is gone in the Thicket, that a restart gives up what was picked up, that the gambler
+ * is gone in the Thicket, that a restart gives up what was picked up, that the health bar stays empty
+ * until the hero wakes in the village, that the gambler
  * pays both kinds of bet and keeps a lost one, that gems are safe with their keeper, that a villager
  * teaches a skill and improves it for a gem, that the hero cannot dash through an enemy or
  * spikes, and that nobody gets through spikes heart by heart — all without a runtime error.
@@ -259,6 +260,39 @@ test('restarting or leaving by the menu gives up what was picked up, and death s
   expect(await activeScenes(page)).not.toContain('Pause');
   await arrive(page, 'hub');
   expect(await money(page)).toEqual([1, 0]);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('the health bar empties, stays empty while he dies, and is full in the village', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await arrive(page, 'hub');
+  await enter(page, 'ghat');
+  const hud = () =>
+    page.evaluate(() => {
+      const { health, deathsText } = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene(
+        'Hud',
+      );
+      return [health.label.text, health.fill.visible, deathsText.text];
+    });
+  const hurt = (hearts: number) =>
+    page.evaluate(
+      (hearts) =>
+        (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').damagePlayer(hearts),
+      hearts,
+    );
+  expect(await hud()).toEqual(['5/5', true, 'Deaths 0']);
+  await hurt(2);
+  expect(await hud()).toEqual(['3/5', true, 'Deaths 0']);
+  await hurt(3);
+  await page.waitForTimeout(300);
+  expect(await levelId(page)).toBe('ghat');
+  expect(await hud()).toEqual(['0/5', false, 'Deaths 1']);
+  await arrive(page, 'hub');
+  await expect.poll(hud).toEqual(['5/5', true, 'Deaths 1']);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 

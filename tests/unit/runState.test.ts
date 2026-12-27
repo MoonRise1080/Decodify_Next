@@ -128,6 +128,7 @@ describe('RunState', () => {
     run.gems = 3 + 1;
     run.buyWithCoins('speed');
     run.buyWithGems('dash');
+    run.takeDamage(99);
     const result = run.die();
     expect(result).toEqual({ kept: 9, lost: 86 });
     expect(run.coins).toBe(9);
@@ -137,7 +138,7 @@ describe('RunState', () => {
     expect(run.isPortalOpen('thicket')).toBe(true);
     expect(run.isShopOpen('speed')).toBe(true);
     expect(run.isShopOpen('damage')).toBe(true);
-    expect(run.hp).toBe(run.maxHp);
+    expect(run.hp).toBe(0); // the village heals him
 
     // Only a fresh game wipes them.
     run.reset();
