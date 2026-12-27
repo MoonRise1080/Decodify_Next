@@ -19,6 +19,8 @@ export const HUB = {
   /** Where he wakes after a death: past the shops and before the portals, clear of both triggers. */
   wakeX: 1928,
   shopScreenX: 960,
+  /** Where the villagers stand, clear of the shops, the portals and `wakeX`. */
+  people: { beforeShops: 1010, afterShops: 1868 },
   /** Shop centre x and the half-width of its building (sign and awning included). */
   shops: {
     speed: { x: 1140, halfWidth: 112 },

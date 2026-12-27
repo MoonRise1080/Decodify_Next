@@ -40,9 +40,10 @@ Each attack plays its animation, and its hit lands once, on the frame where the 
 
 | Action | Keys |
 | :--- | :--- |
-| Enter a portal / talk to a trader | `F` |
+| Enter a portal / talk to a trader, the gambler or the gem keeper | `F` |
 | Buy in a shop: normal boost / double boost | `1` / `2` |
-| Leave a shop | `Esc` or `F` |
+| Answer in a talk | `1` / `2` |
+| Leave a shop or a talk | `Esc` or `F` |
 | Pause / resume | `Esc` or `P` |
 | Return to the village (while paused in a level) | `F` |
 | Quit to Level Select (while paused) | `Q` |
@@ -68,7 +69,7 @@ To test any world in seconds: **Title → `L` → `U` → pick a card**.
 
 | # | Level (id) | Setting and mechanic | Enemies | Boss | Caged villager |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued |
+| Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued. The gambler is here from the start, the gem keeper after the first son |
 | I | The Drowned Ghat (`ghat`) | River banks in daylight, with a castle on a hill beyond the water; cursed water pits burn on touch; the way leads down from a cliff, over thin platforms and gliding paddles | Slime, Rat | **Youngest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall |
 | II | The Pale Grove (`grove`) | Orange woods on a pale, windy autumn day, made for running: long flat stretches, springs up to the canopy, spike pits, a gliding paddle | Rat, Slime, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge |
 | III | The Black Thicket (`thicket`) | A misty wood in darkness: you only see a circle of light around the hero. Paddles over thorn pits, and roads that look right but lead nowhere or back; a wrong turn costs time, never health, and ends at a small trove, but where the road forks, more coins lie on the right one | Bat, Slime, Mimic | **Eldest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut |
@@ -79,7 +80,7 @@ The two starter levels were replaced by these five.
 ### Custom mechanics and entities
 
 - **Roguelike run.** Every run starts in the village. Only Portal I is open at first; each cleared world opens the next portal.
-- **Death rule.** At 0 HP the hero dies and wakes in the village, between the shops and the portals. **Gems are lost and only 10% of your coins are kept.** Your ability levels, open shops and open portals stay until you start a new run.
+- **Death rule.** At 0 HP the hero dies and wakes in the village, between the shops and the portals. **Gems are lost (except those the gem keeper holds) and only 10% of your coins are kept.** Your ability levels, open shops and open portals stay until you start a new run.
 - **Keeping what you find.** Restarting a world, or leaving it through the pause menu, gives up the coins and gems you picked up there. Walk out with the freed villager, or through the portal on a return visit, to keep them.
 - **Boss → cage → rescue.** Each son keeps a villager in a cage. When the boss falls, the cage opens; touch the villager to free them and finish the world.
 - **Return visits.** In a world you already cleared, the son's **shadow** waits: black with red eyes, twice his health, 25% faster, and he drops a gem each time. The fight is optional: a portal at the far end takes you back to the village (`F`). A shadow's health also grows with your damage upgrades, at half the rate.
@@ -88,6 +89,10 @@ The two starter levels were replaced by these five.
   - Coins buy a **normal boost** (+1 level; price = 8 × current level).
   - A gem buys a **double boost** (+2 levels).
   - Each world hides one gem, and every son and every shadow drops one. Now and then a bat that swoops only once does, too.
+- **The gambler.** He waits before the shops and does not think much of you. Once you have faced a boss he stands by the portals, and once the first son is beaten he makes you an offer (`F`): all your coins, on beating a shadow.
+  - The Youngest's shadow pays **2 times** the bet, the Middle Son's **3 times**, the Eldest's **4 times**. The first shadow you beat counts, and the gambler pays when you talk to him.
+  - Come back to the village without a beaten shadow and the bet is **lost**, whether you fought or not. Restarting or leaving once the shadow is awake loses it too. The HUD shows a running bet.
+- **The gem keeper.** After the first son he stands before the shops and holds on to your gems, safe from death, until you take them back.
 - **Abilities** (up to level 8):
   - Speed: +10% run speed per level.
   - Damage: +0.5 attack damage per level.
@@ -129,11 +134,12 @@ The two starter levels were replaced by these five.
 | Bosses | `src/content/bosses.ts` (art, numbers, moves), `src/systems/BossBrain.ts` (timing), `src/systems/BossPhases.ts` (the parts of Haradhon's fight), `src/systems/BossLines.ts` (what they say about your deaths), `src/entities/bosses/` (movement, hits, hit zones, shockwaves), `src/systems/Arena.ts` |
 | Villagers, gems, portals | `src/entities/Captive.ts`, `src/entities/Gem.ts`, `src/entities/Portal.ts` |
 | Hub shops and shop screen | `src/systems/HubShops.ts`, `src/scenes/ShopScene.ts` |
+| Gambler and gem keeper | `src/systems/Villagers.ts` (where they stand, what they say and take), `src/systems/HubPeople.ts`, `src/scenes/TalkScene.ts`, the bet itself in `src/systems/RunState.ts` |
 | Darkness, audio, sprite strips | `src/systems/Darkness.ts`, `src/core/audio.ts`, `src/core/creatures.ts` |
 | Levels | `src/levels/{hub,ghat,grove,thicket,keep}/*.json` |
 | Story text | `src/content/story.ts` |
 | Ending | `src/scenes/EndingScene.ts` |
-| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts`, `tests/unit/bossLines.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases, lines and art), `tests/e2e/smoke.spec.ts` |
+| Tests | `tests/unit/runState.test.ts` (run, shops, death rule, judge mode), `tests/unit/villagers.test.ts` (bets, gambler, gem keeper), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts`, `tests/unit/bossLines.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases, lines and art), `tests/e2e/smoke.spec.ts` |
 
 ## AI features and offline behaviour
 
@@ -148,6 +154,7 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | Bosses: Youngest, Middle and Eldest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2*, and the shadows are recoloured from the same sheets | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
 | Village hub art, the ground and moving platforms of the levels, the backgrounds of the levels and the title, the Ghat's water, the Grove's leaves, and the Keep's torches, statues and graves | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tiles, the platforms, the layers of the backgrounds, the leaves and the statues are cut or put together from pieces of the same packs | Use in games allowed; redistributing the raw files is not, so only the composed and cut images ship |
+| The gambler and the gem keeper | *Character Asset Pack* by [GandalfHardcore](https://gandalfhardcore.itch.io/), put together from its bodies, clothes and hair | Same as above |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |
 | Coins, gem, other hazards | Drawn in code at runtime | Part of this project |
 

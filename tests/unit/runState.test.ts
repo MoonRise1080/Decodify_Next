@@ -115,6 +115,24 @@ describe('RunState', () => {
     expect(run.coins).toBe(0);
   });
 
+  it('keeps the gems of the hero from death, but not from a fresh game', () => {
+    const run = new RunState();
+    run.gems = 2;
+    run.storeGems();
+    run.gems = 1;
+    run.storeGems();
+    expect([run.gems, run.storedGems]).toEqual([0, 3]);
+    run.gems = 4;
+    run.die();
+    run.takeGems();
+    expect([run.gems, run.storedGems]).toEqual([3, 0]);
+
+    run.storeGems();
+    run.reset();
+    run.takeGems();
+    expect(run.gems).toBe(0);
+  });
+
   it('remembers in which boss fight the hero died, until a fresh game', () => {
     const run = new RunState();
     run.foe = 'son1';

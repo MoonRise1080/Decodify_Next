@@ -242,9 +242,11 @@ export class Boss extends Enemy {
 
   private wake(): void {
     this.awake = true;
-    if (this.role === 'shadow') bus.emit('toast', { text: STORY.shadow.wakes });
-    else {
-      run.foe = this.id; // from now on the hero's death is his
+    if (this.role === 'shadow') {
+      run.faceShadow();
+      bus.emit('toast', { text: STORY.shadow.wakes });
+    } else {
+      run.face(this.id);
       this.say(bossLine(this.id, run));
       bus.emit('boss:woke', { id: this.id });
     }

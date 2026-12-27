@@ -161,7 +161,9 @@ export class HudScene extends Phaser.Scene {
     this.coinsText.setText(`${run.coins}`);
     this.gemsText.setText(`${run.gems}`);
     const a = run.abilities;
-    this.scoreText.setText(`SPD ${a.speed}  DMG ${a.damage}  HP ${a.health}`);
+    const { bet } = run;
+    const wager = !bet ? '' : bet.times ? `  WON ${bet.coins * bet.times}` : `  BET ${bet.coins}`;
+    this.scoreText.setText(`SPD ${a.speed}  DMG ${a.damage}  HP ${a.health}${wager}`);
     const filled = '♥'.repeat(run.hp);
     const empty = '♡'.repeat(Math.max(0, run.maxHp - run.hp));
     this.livesText.setText(run.maxHp > 10 ? `♥ ${run.hp}/${run.maxHp}` : filled + empty);

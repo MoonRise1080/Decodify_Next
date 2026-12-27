@@ -11,6 +11,7 @@ import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
 import { ShopScene } from '@/scenes/ShopScene';
+import { TalkScene } from '@/scenes/TalkScene';
 import { EndingScene } from '@/scenes/EndingScene';
 
 const config: Phaser.Types.Core.GameConfig = {
@@ -43,6 +44,7 @@ const config: Phaser.Types.Core.GameConfig = {
     PauseScene,
     ResultScene,
     ShopScene,
+    TalkScene,
     EndingScene,
   ],
 };

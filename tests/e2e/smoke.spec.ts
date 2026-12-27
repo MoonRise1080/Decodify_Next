@@ -12,7 +12,8 @@ import { bossLine } from '@/systems/BossLines';
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
  * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
  * his sons and strikes from the dark first, that a bat pauses after its swoop, or
- * is gone in the Thicket, that a restart gives up what was picked up, and that nobody gets through spikes heart by heart — all without a runtime error.
+ * is gone in the Thicket, that a restart gives up what was picked up, that the gambler
+ * pays a bet and keeps a lost one, that gems are safe with their keeper, and that nobody gets through spikes heart by heart — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -48,6 +49,46 @@ async function levelId(page: Page): Promise<string | undefined> {
   return page.evaluate(
     () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game')?.levelDef?.id,
   );
+}
+
+/** The coins and gems on the HUD: the run itself is out of reach of the page. */
+async function money(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const hud = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Hud');
+    return [Number(hud.coinsText.text), Number(hud.gemsText.text)];
+  });
+}
+
+/** Wait until the hero is in a level. The mark tells a new visit from the one before. */
+async function arrive(page: Page, id: string): Promise<void> {
+  await page.waitForFunction((id) => {
+    const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+    return scene.scene.isActive() && scene.levelDef.id === id && !scene.player.seen;
+  }, id);
+  await page.evaluate(() => {
+    (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').player.seen = true;
+  });
+}
+
+async function enter(page: Page, id: string): Promise<void> {
+  await page.evaluate(
+    (levelId) =>
+      (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+        .getScene('Game')
+        .scene.start('Game', { levelId }),
+    id,
+  );
+  await arrive(page, id);
+}
+
+/** Pick up the hidden gem of a stage and ten of the coins that lie there. */
+async function collect(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+    const items = [...scene.groups.coins.getChildren()];
+    const coins = items.filter((item: any) => !item.isGem).slice(0, 10);
+    for (const item of [...coins, items.find((item: any) => item.isGem)]) scene.handleCoin(item);
+  });
 }
 
 test('boots into the Hub and survives movement and attack input', async ({ page }) => {
@@ -182,65 +223,30 @@ test('restarting or leaving by the menu gives up what was picked up, and death s
   await page.keyboard.press('Enter');
   await expect.poll(() => levelId(page)).toBe('hub');
 
-  /** The coins on the HUD: the money itself is out of reach of the page. */
-  const money = () =>
-    page.evaluate(() => {
-      const hud = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Hud');
-      return [Number(hud.coinsText.text), Number(hud.gemsText.text)];
-    });
-  /** Enter a level, or wait until a key has done so. The mark tells a new visit from the old one. */
-  const arrive = async (id: string) => {
-    await page.waitForFunction((id) => {
-      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
-      return scene.scene.isActive() && scene.levelDef.id === id && !scene.player.seen;
-    }, id);
-    await page.evaluate(() => {
-      (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').player.seen = true;
-    });
-  };
-  const enter = async (id: string) => {
-    await page.evaluate(
-      (levelId) =>
-        (window as { __DECODIFY__?: any }).__DECODIFY__.scene
-          .getScene('Game')
-          .scene.start('Game', { levelId }),
-      id,
-    );
-    await arrive(id);
-  };
-  /** Pick up the hidden gem and ten of the coins that lie in the stage. */
-  const collect = () =>
-    page.evaluate(() => {
-      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
-      const items = [...scene.groups.coins.getChildren()];
-      const coins = items.filter((item: any) => !item.isGem).slice(0, 10);
-      for (const item of [...coins, items.find((item: any) => item.isGem)]) scene.handleCoin(item);
-    });
-
-  await arrive('hub');
-  await enter('ghat');
-  await collect();
-  expect(await money()).toEqual([10, 1]);
+  await arrive(page, 'hub');
+  await enter(page, 'ghat');
+  await collect(page);
+  expect(await money(page)).toEqual([10, 1]);
   await page.keyboard.press('KeyR');
-  await arrive('ghat');
-  expect(await money()).toEqual([0, 0]);
+  await arrive(page, 'ghat');
+  expect(await money(page)).toEqual([0, 0]);
 
   // Out by the pause menu, F.
-  await collect();
-  expect(await money()).toEqual([10, 1]);
+  await collect(page);
+  expect(await money(page)).toEqual([10, 1]);
   await page.keyboard.press('Escape');
   await expect.poll(() => activeScenes(page)).toContain('Pause');
   await page.keyboard.press('KeyF');
-  await arrive('hub');
-  expect(await money()).toEqual([0, 0]);
+  await arrive(page, 'hub');
+  expect(await money(page)).toEqual([0, 0]);
 
   // While he dies, neither R nor the pause button of the HUD gets him out of it.
-  await enter('ghat');
-  await collect();
+  await enter(page, 'ghat');
+  await collect(page);
   await page.evaluate(() =>
     (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').damagePlayer(99),
   );
-  expect(await money()).toEqual([1, 0]);
+  expect(await money(page)).toEqual([1, 0]);
   await page.keyboard.press('KeyR');
   await page.evaluate(() => {
     const hud = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Hud');
@@ -249,9 +255,118 @@ test('restarting or leaving by the menu gives up what was picked up, and death s
   await page.waitForTimeout(300);
   expect(await levelId(page)).toBe('ghat');
   expect(await activeScenes(page)).not.toContain('Pause');
-  await arrive('hub');
-  expect(await money()).toEqual([1, 0]);
+  await arrive(page, 'hub');
+  expect(await money(page)).toEqual([1, 0]);
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test.describe('the village', () => {
+  test.describe.configure({ mode: 'parallel' });
+
+  const { gambler } = STORY.people;
+
+  /** A fresh run, and home again from the first son with ten coins and a gem. */
+  async function beatFirstSon(page: Page): Promise<void> {
+    await enter(page, 'ghat');
+    await collect(page);
+    await strike(page, 0.001); // he wakes
+    await page.evaluate(() =>
+      (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').completeLevel(),
+    );
+    await arrive(page, 'hub');
+    expect(await money(page)).toEqual([10, 1]);
+  }
+
+  /** Hit the boss of the stage, or his shadow. Without `damage`, he falls. */
+  async function strike(page: Page, damage?: number): Promise<void> {
+    await page.evaluate((damage) => {
+      const { groups } = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const boss = groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
+      boss.hit(damage ?? boss.hp, boss.x);
+    }, damage);
+  }
+
+  /** Put the hero beside someone. */
+  async function approach(page: Page, id: string): Promise<void> {
+    await page.evaluate((id) => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const { sprite } = scene.hubPeople.people.find((person: any) => person.id === id);
+      scene.player.body.reset(sprite.x - 20, scene.player.y);
+    }, id);
+  }
+
+  /** Talk to someone, give an answer, and leave. Returns what he said at first. */
+  async function talk(page: Page, id: string, key: string): Promise<string> {
+    await approach(page, id);
+    await page.waitForTimeout(100);
+    await page.keyboard.press('KeyF');
+    await expect.poll(() => activeScenes(page)).toContain('Talk');
+    const said = await page.evaluate(
+      () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Talk').says.text,
+    );
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+    await page.keyboard.press('KeyF');
+    await expect.poll(() => activeScenes(page)).not.toContain('Talk');
+    return said;
+  }
+
+  /** What the gambler says by himself. */
+  const remark = (page: Page) =>
+    page.evaluate(
+      () =>
+        (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+          .getScene('Game')
+          .hubPeople?.people.find((person: any) => person.id === 'gambler').bubble?.text,
+    );
+
+  test.beforeEach(async ({ page }) => {
+    await bootToTitle(page);
+    await page.keyboard.press('Enter');
+    await arrive(page, 'hub');
+  });
+
+  test('the gambler takes a bet, and pays when the shadow falls', async ({ page }) => {
+    const errors = collectErrors(page);
+    await approach(page, 'gambler');
+    await expect.poll(() => remark(page)).toBe(gambler.newcomer);
+
+    await beatFirstSon(page);
+    expect(await talk(page, 'gambler', 'Digit1')).toContain('You finally did it');
+    expect(await money(page)).toEqual([0, 1]);
+
+    await enter(page, 'ghat');
+    await strike(page);
+    await enter(page, 'hub');
+    expect(await talk(page, 'gambler', 'Digit2')).toContain('As promised');
+    expect(await money(page)).toEqual([20, 1]);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('a death loses the bet, but not the gems with their keeper', async ({ page }) => {
+    const errors = collectErrors(page);
+    await beatFirstSon(page);
+    await talk(page, 'gemKeeper', 'Digit1');
+    await talk(page, 'gambler', 'Digit1');
+    expect(await money(page)).toEqual([0, 0]);
+
+    await enter(page, 'ghat');
+    await page.evaluate(() =>
+      (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').damagePlayer(99),
+    );
+    await arrive(page, 'hub');
+    await expect.poll(() => remark(page)).toBe(gambler.doubt);
+    await page.waitForFunction(
+      (news) =>
+        (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+          .getScene('Hud')
+          .toast.text.includes(news),
+      gambler.keeps(10),
+    );
+    await talk(page, 'gemKeeper', 'Digit2');
+    expect(await money(page)).toEqual([0, 1]);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
 });
 
 test('U on Level Select unlocks every level', async ({ page }) => {

@@ -34,5 +34,8 @@ export const SHOP_PRICE = {
   gems: 1,
 };
 
+/** The gambler pays a bet so many times over when the shadow in this level is beaten. */
+export const WAGER: Partial<Record<LevelId, number>> = { ghat: 2, grove: 3, thicket: 4 };
+
 /** Share of carried coins that survives death. */
 export const BANK_SHARE = 0.1;

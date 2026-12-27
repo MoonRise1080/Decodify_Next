@@ -40,6 +40,42 @@ export const STORY = {
     health: { title: 'Dadu’s Hut', blurb: 'Health, healing and the bow.' },
   },
 
+  /** Who lives in the village. Who says what, and when: systems/Villagers.ts. */
+  people: {
+    /**
+     * In his lines {n} becomes "two" or "three", and {N} the same with a capital letter. {rates}
+     * becomes "two times for the youngest and three times for the middle one", as far as the sons
+     * are beaten.
+     */
+    gambler: {
+      name: 'The Gambler',
+      /** He says this by himself, until the hero has faced a boss. */
+      newcomer: 'A new hero? I bet you won’t even last against the first son.',
+      /** And this until the first son is beaten, and once after a lost bet. */
+      doubt: 'I had a feeling you wouldn’t last.',
+      /** His first offer. */
+      offer:
+        'You finally did it, huh? Are you really that good? Say, let’s make a wager. The curse doesn’t let the children actually die until… Well, we don’t know until when. There is a shadow where the youngest one was… of the alive ones, anyways. If you can go beat the shadow, I will give you {n} times the amount you have now. If you lose… I keep all the gold you have right now. Sounds good?',
+      /** He pays the first bet the hero wins. */
+      paid: 'You actually did it, huh? As promised. Here you go. There’s plenty more where that came from, and the shadows don’t disappear either. So, if you want, you can go on another shadow hunting spree. How about you and I make another wager? {N} times for getting the shadow.',
+      /** Every time after that. */
+      again:
+        'Yo warrior. You know the drill. Give me all your money, go fight shadows, you get {rates}, all or nothing. You up for it?',
+      /** While a bet is on. */
+      waiting: 'Your gold is with me now. Come back without beating a shadow, and it stays with me.',
+      /** Written under his offers. */
+      rule: 'Come back without beating a shadow, and the bet is lost.',
+      sons: { ghat: 'the youngest', grove: 'the middle one', thicket: 'the eldest' },
+      owes: (coins: number) => `The gambler owes you ${coins} coins.`,
+      keeps: (coins: number) => `Your bet is lost. The gambler keeps your ${coins} coins.`,
+    },
+    /** He is there once the first son is beaten. */
+    gemKeeper: {
+      name: 'The Gem Keeper',
+      talk: 'Leave your gems with me, I’ll hold on to them. It’s the least I can do, since I’m not good at anything else.',
+    },
+  },
+
   /**
    * `opens` is what a boss says when his fight begins. Each one counts something else: the
    * Youngest every death of the hero, the Middle Son the deaths to the Youngest, the Eldest the

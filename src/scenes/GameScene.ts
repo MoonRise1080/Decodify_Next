@@ -27,6 +27,7 @@ import type { Captive } from '@/entities/Captive';
 import { Gem } from '@/entities/Gem';
 import { Approach } from '@/systems/Approach';
 import { Darkness } from '@/systems/Darkness';
+import { HubPeople } from '@/systems/HubPeople';
 import { HubShops } from '@/systems/HubShops';
 import { Leaves } from '@/systems/Leaves';
 import { revisitLevel } from '@/systems/Revisit';
@@ -80,6 +81,7 @@ export class GameScene extends Phaser.Scene {
   private leaves?: Leaves;
   private approach?: Approach;
   private hubShops?: HubShops;
+  private hubPeople?: HubPeople;
   private safe = { x: 0, y: 0 };
   private nextSafeAt = 0;
   private bossDefeated = false;
@@ -110,7 +112,7 @@ export class GameScene extends Phaser.Scene {
     // The village is safe: rest to full HP.
     if (def.id === 'hub') run.heal(run.maxHp);
     gameState.startLevel(def.id);
-    run.enterLevel(def.id);
+    const betLost = run.enterLevel(def.id);
 
     // Speed ability scales the run speed.
     baseMaxRun ??= TUNING.maxRun;
@@ -145,8 +147,9 @@ export class GameScene extends Phaser.Scene {
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.safe = { x: spawn.x, y: spawn.y };
 
-    // Modular systems: hub shops, darkness. (Hero attacks live in Hero.ts.)
+    // Modular systems: hub shops and people, darkness. (Hero attacks live in Hero.ts.)
     this.hubShops = def.id === 'hub' ? new HubShops(this) : undefined;
+    this.hubPeople = def.id === 'hub' ? new HubPeople(this) : undefined;
     this.darkness = theme.dark && def.theme === 'thicket' ? new Darkness(this) : undefined;
 
     const offBoss = bus.on('boss:defeated', ({ id, shadow }) => this.onBossDefeated(id, shadow));
@@ -156,9 +159,9 @@ export class GameScene extends Phaser.Scene {
       if (id === 'haradhon') playMusic(this, 'bgm-final-boss');
     });
     this.events.once('shutdown', offWoke);
-    if (data.message) {
-      const message = data.message;
-      this.time.delayedCall(900, () => bus.emit('toast', { text: message }));
+    const news = [betLost && STORY.people.gambler.keeps(betLost), data.message].filter(Boolean);
+    if (news.length) {
+      this.time.delayedCall(900, () => bus.emit('toast', { text: news.join(' ') }));
     }
 
     this.setupCamera();
@@ -210,7 +213,7 @@ export class GameScene extends Phaser.Scene {
     this.darkness?.update();
     this.leaves?.update(delta);
     this.approach?.update();
-    if (!this.hubShops?.update()) this.updatePortals();
+    if (!this.hubShops?.update() && !this.hubPeople?.update()) this.updatePortals();
     this.updateCaptives();
     this.trackSafeGround(time);
 
@@ -388,7 +391,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.dropGem();
     if (shadow) {
-      bus.emit('toast', { text: STORY.shadow.beaten });
+      const owed = run.beatShadow(this.levelDef.id as LevelId);
+      const gambler = owed ? ` ${STORY.people.gambler.owes(owed)}` : '';
+      bus.emit('run:changed', {});
+      bus.emit('toast', { text: STORY.shadow.beaten + gambler });
       return;
     }
     // He falls first, then the cage opens. Otherwise a hero who wins right beside it would

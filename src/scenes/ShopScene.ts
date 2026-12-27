@@ -3,7 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { ABILITY_MAX, SHOP_PRICE, type AbilityId } from '@/config/run';
 import { bus } from '@/core/EventBus';
 import { STORY } from '@/content/story';
-import { input } from '@/systems/InputManager';
+import { PanelScene } from '@/scenes/PanelScene';
 import { run } from '@/systems/RunState';
 
 const LABEL: Record<AbilityId, string> = { speed: 'Speed', damage: 'Damage', health: 'Max HP' };
@@ -12,7 +12,7 @@ const LABEL: Record<AbilityId, string> = { speed: 'Speed', damage: 'Damage', hea
  * Shop overlay (opened with F at a trader in the Hub).
  * 1 = normal boost (+1 level) for coins. 2 = double boost (+2) for a gem.
  */
-export class ShopScene extends Phaser.Scene {
+export class ShopScene extends PanelScene {
   private shop: AbilityId = 'speed';
   private body!: Phaser.GameObjects.Text;
   private note!: Phaser.GameObjects.Text;
@@ -24,18 +24,7 @@ export class ShopScene extends Phaser.Scene {
   create(data: { shop: AbilityId }): void {
     this.shop = data.shop;
     const cx = GAME.WIDTH / 2;
-    this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05070c, 0.75).setOrigin(0).setDepth(DEPTH.overlay);
-    this.add.rectangle(cx, 270, 560, 300, 0x1a1420, 0.97).setStrokeStyle(3, 0xffb457).setDepth(DEPTH.overlay);
-
-    this.add
-      .text(cx, 145, STORY.shops[this.shop].title, {
-        fontFamily: GAME.FONT,
-        fontSize: '28px',
-        fontStyle: 'bold',
-        color: '#ffd166',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+    this.openPanel(STORY.shops[this.shop].title, 560, 300);
 
     this.body = this.add
       .text(cx, 270, '', { fontFamily: GAME.MONO, fontSize: '16px', color: '#eaf3ff', align: 'center', lineSpacing: 8 })
@@ -48,16 +37,10 @@ export class ShopScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.refresh();
-
-    const kb = this.input.keyboard;
-    kb?.on('keydown-ONE', () => this.buy(false));
-    kb?.on('keydown-TWO', () => this.buy(true));
-    for (const key of ['ESC', 'P']) kb?.on(`keydown-${key}`, () => this.close());
   }
 
-  /** F comes from InputManager: it prevents the key's default, so Phaser never sees `keydown-F`. */
-  override update(): void {
-    if (input.consumeInteract()) this.close();
+  protected override choose(key: 1 | 2): void {
+    this.buy(key === 2);
   }
 
   private refresh(): void {
@@ -83,11 +66,5 @@ export class ShopScene extends Phaser.Scene {
       .setColor(ok ? '#b7f0c8' : '#ffb4b4');
     bus.emit('run:changed', {});
     this.refresh();
-  }
-
-  private close(): void {
-    input.clearTransient(); // keys pressed in the shop must not act now
-    this.scene.stop();
-    this.scene.resume(SCENES.GAME);
   }
 }

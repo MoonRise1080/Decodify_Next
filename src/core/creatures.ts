@@ -30,6 +30,8 @@ export const CREATURES = {
   trader1: { key: 'trader-1', file: 'npc-shop/trader-1.png', frame: 128, frames: 6, fps: 6, body: { w: 30, h: 70, x: 40, y: 58 }, color: '#3a3a6a' },
   trader2: { key: 'trader-2', file: 'npc-shop/trader-2.png', frame: 128, frames: 14, fps: 8, body: { w: 30, h: 70, x: 40, y: 58 }, color: '#6a3a3a' },
   trader3: { key: 'trader-3', file: 'npc-shop/trader-3.png', frame: 128, frames: 6, fps: 6, body: { w: 30, h: 70, x: 40, y: 58 }, color: '#3a6a5a' },
+  gambler: { key: 'gambler', file: 'npc-village/gambler.png', frame: 64, frames: 5, fps: 5, body: { w: 17, h: 43, x: 23, y: 21 }, color: '#5a2a8a' },
+  gemKeeper: { key: 'gem-keeper', file: 'npc-village/gem-keeper.png', frame: 64, frames: 5, fps: 5, body: { w: 17, h: 43, x: 23, y: 21 }, color: '#2a5a8a' },
 } satisfies Record<string, CreatureArt>;
 
 export type CreatureId = keyof typeof CREATURES;

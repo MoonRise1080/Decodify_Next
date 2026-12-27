@@ -5,6 +5,7 @@ import {
   LEVEL_ORDER,
   LEVEL_REWARD,
   SHOP_PRICE,
+  WAGER,
   type AbilityId,
   type LevelId,
 } from '@/config/run';
@@ -12,11 +13,23 @@ import type { BossId } from '@/content/bosses';
 
 export type Abilities = Record<AbilityId, number>;
 
+/** All the coins the hero had, bet with the gambler on beating the shadow of a son. */
+export interface Bet {
+  coins: number;
+  /** A shadow is beaten: the gambler owes him this many times the coins. Until then 0. */
+  times: number;
+  /** He has left the village since. */
+  out: boolean;
+  /** A shadow has woken to him since. */
+  fought: boolean;
+}
+
 /**
  * One roguelike run. Phaser-free so it is unit-tested.
  *
  * Death costs money only: gems are lost and 10% of coins remain. Abilities,
- * cleared levels, open portals and shops stay until a fresh game (`reset`).
+ * cleared levels, open portals and shops stay until a fresh game (`reset`), and so
+ * does what the villagers hold for him.
  */
 export class RunState {
   coins = 0;
@@ -29,6 +42,16 @@ export class RunState {
   deathsTo: Record<BossId, number> = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
   /** The boss whose fight has started and is not over yet. */
   foe: BossId | null = null;
+  /** He has stood before a boss. */
+  faced = false;
+  bet: Bet | null = null;
+  /** Bets he has made, and won. */
+  bets = 0;
+  betsWon = 0;
+  /** He lost a bet, and the gambler has not said a word about it yet. */
+  betLost = false;
+  /** Gems he left with their keeper. Death does not reach them. */
+  storedGems = 0;
   /** Judge mode (U on Level Select): every portal and shop open. Survives death and new runs. */
   allOpen = false;
   /** Judge mode: the hero takes no damage. Toggled with U on Level Select. */
@@ -71,9 +94,22 @@ export class RunState {
   /**
    * Remember the money he brings into a stage. Not in the village: he shops there, and would get
    * the price back while keeping the upgrade.
+   *
+   * A bet is lost here, too: when he is back in the village without having beaten a shadow, or
+   * anywhere once he ran from one. Returns the coins that cost him.
    */
-  enterLevel(level: string): void {
-    this.purse = level === 'hub' ? null : { coins: this.coins, gems: this.gems };
+  enterLevel(level: string): number {
+    const home = level === 'hub';
+    this.purse = home ? null : { coins: this.coins, gems: this.gems };
+    const { bet } = this;
+    if (!bet || bet.times) return 0;
+    if (bet.fought || (bet.out && home)) {
+      this.bet = null;
+      this.betLost = true;
+      return bet.coins;
+    }
+    bet.out ||= !home;
+    return 0;
   }
 
   /**
@@ -120,6 +156,59 @@ export class RunState {
     return true;
   }
 
+  /** The fight with a boss starts: from now on the hero's death is his. */
+  face(boss: BossId): void {
+    this.foe = boss;
+    this.faced = true;
+  }
+
+  /** Levels in which a shadow waits that the gambler takes bets on. */
+  get shadows(): LevelId[] {
+    return LEVEL_ORDER.filter((level) => WAGER[level] && this.cleared.has(level));
+  }
+
+  /** The gambler takes all the coins. */
+  placeBet(): boolean {
+    if (this.bet || this.coins === 0 || this.shadows.length === 0) return false;
+    this.bet = { coins: this.coins, times: 0, out: false, fought: false };
+    this.coins = 0;
+    this.bets += 1;
+    this.betLost = false;
+    return true;
+  }
+
+  /** A shadow wakes: who runs from it now loses his bet. */
+  faceShadow(): void {
+    if (this.bet) this.bet.fought = true;
+  }
+
+  /** The shadow in this level is beaten. Returns what the gambler owes for it; the first one counts. */
+  beatShadow(level: LevelId): number {
+    if (!this.bet || this.bet.times) return 0;
+    this.bet.times = WAGER[level] ?? 0;
+    return this.bet.coins * this.bet.times;
+  }
+
+  /** The gambler pays what he owes. Returns the bet that was won, if there was one. */
+  collectBet(): Bet | null {
+    const { bet } = this;
+    if (!bet?.times) return null;
+    this.coins += bet.coins * bet.times;
+    this.bet = null;
+    this.betsWon += 1;
+    return bet;
+  }
+
+  storeGems(): void {
+    this.storedGems += this.gems;
+    this.gems = 0;
+  }
+
+  takeGems(): void {
+    this.gems += this.storedGems;
+    this.storedGems = 0;
+  }
+
   /** Returns true when the hit was fatal. */
   takeDamage(amount: number): boolean {
     if (this.invincible) return false;
@@ -153,6 +242,12 @@ export class RunState {
     this.deaths = 0;
     this.deathsTo = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
     this.foe = null;
+    this.faced = false;
+    this.bet = null;
+    this.bets = 0;
+    this.betsWon = 0;
+    this.betLost = false;
+    this.storedGems = 0;
     this.abilities = { speed: 1, damage: 1, health: 1 };
     this.cleared.clear();
     this.hp = this.maxHp;
