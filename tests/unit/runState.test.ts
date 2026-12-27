@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKILLS, type SkillId } from '@/config/run';
+import { ABILITY_LEVELS, COIN_PRICES, SKILLS, type SkillId } from '@/config/run';
 import { RunState } from '@/systems/RunState';
 
 describe('RunState', () => {
@@ -35,14 +35,43 @@ describe('RunState', () => {
 
   it('sells levels for coins', () => {
     const run = new RunState();
-    run.coins = 8 + 16 + 7;
+    run.coins = 8 + 9 + 7;
     expect(run.buyWithCoins('health')).toBe(true);
-    expect([run.abilities.health, run.maxHp, run.hp, run.coins]).toEqual([2, 7, 7, 23]);
+    expect([run.abilities.health, run.maxHp, run.hp, run.coins]).toEqual([2, 7, 7, 16]);
     run.takeDamage(4);
     expect(run.buyWithCoins('health')).toBe(true);
-    expect([run.maxHp, run.hp]).toEqual([9, 5]);
+    expect([run.maxHp, run.hp]).toEqual([8, 4]);
     expect(run.buyWithCoins('speed')).toBe(false);
     expect(run.abilities.speed).toBe(1);
+  });
+
+  it('raises an ability up to its last level, each for a little more', () => {
+    const run = new RunState();
+    run.coins = 9999;
+    const spent: number[] = [];
+    const seen = [[run.speedMultiplier, run.damage, run.maxHp]];
+    while (run.coinPrice('speed')) {
+      const { coins } = run;
+      for (const ability of ['speed', 'damage', 'health'] as const) {
+        expect(run.buyWithCoins(ability)).toBe(true);
+      }
+      spent.push((coins - run.coins) / 3);
+      seen.push([run.speedMultiplier, run.damage, run.maxHp]);
+    }
+    expect(spent).toEqual(COIN_PRICES);
+    expect([spent[0], spent.at(-1)]).toEqual([8, 60]);
+    expect(run.abilities).toEqual({ speed: 15, damage: 15, health: 15 });
+    expect(run.buyWithCoins('damage')).toBe(false);
+
+    const { speed, damage, health } = ABILITY_LEVELS;
+    expect(seen).toEqual(speed.map((times, i) => [times, damage[i], health[i]]));
+    for (const [i, level] of seen.slice(1).entries()) {
+      level.forEach((value, k) => expect(value).toBeGreaterThan(seen[i]![k]!));
+    }
+    // A mimic has 5 health (Creatures.ts), so only at the last level one quick attack kills it.
+    expect(run.damage).toBeGreaterThanOrEqual(5);
+    expect(damage.at(-2)).toBeLessThan(5);
+    expect(run.hp).toBe(20);
   });
 
   it('sells the skills he knows for gems, each level at its price', () => {

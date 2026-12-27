@@ -372,7 +372,7 @@ export const BOSSES: Record<BossId, BossDef> = {
    */
   haradhon: {
     name: STORY.levels.castle.boss,
-    hp: 56, // grows with the hero's damage: 70 at damage level 2, 154 at level 8
+    hp: 56, // grows with the hero's damage: 64 at damage level 2, 174 at level 15
     damage: 2,
     walk: 130,
     close: 96,

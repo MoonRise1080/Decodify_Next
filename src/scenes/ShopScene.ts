@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
-import { ABILITY_MAX, SHOP_SKILL, SKILLS, type AbilityId, type SkillId } from '@/config/run';
+import { ABILITY_LEVELS, SHOP_SKILL, SKILLS, type AbilityId, type SkillId } from '@/config/run';
 import { bus } from '@/core/EventBus';
 import { STORY } from '@/content/story';
 import { PanelScene } from '@/scenes/PanelScene';
@@ -8,10 +8,15 @@ import { run } from '@/systems/RunState';
 
 const LABEL: Record<AbilityId, string> = { speed: 'Speed', damage: 'Damage', health: 'Max HP' };
 
-/** What a skill does, in words, for one of its `levels` in SKILLS. */
-const EFFECT: Record<SkillId, (value: number) => string> = {
+const percent = (times: number) => `+${Math.round((times - 1) * 100)}%`;
+
+/** What an ability or a skill gives, in words, for one of its values in ABILITY_LEVELS or SKILLS. */
+const EFFECT: Record<AbilityId | SkillId, (value: number) => string> = {
+  speed: percent,
+  damage: percent,
+  health: (hearts) => `${hearts} hearts`,
   dash: (ms) => `every ${ms / 1000} s`,
-  attackSpeed: (rate) => `+${Math.round((rate - 1) * 100)}%`,
+  attackSpeed: percent,
   invulnerability: (ms) => `${ms / 1000} s after a hit`,
 };
 
@@ -59,6 +64,9 @@ export class ShopScene extends PanelScene {
   private refresh(): void {
     const { shop } = this;
     const skill = SHOP_SKILL[shop];
+    const gives = ABILITY_LEVELS[shop].map(EFFECT[shop]);
+    const has = run.abilities[shop];
+    const coins = run.coinPrice(shop);
     const { levels } = SKILLS[skill];
     const level = run.skills[skill];
     const effect = EFFECT[skill];
@@ -67,8 +75,8 @@ export class ShopScene extends PanelScene {
       [
         `Coins ${run.coins}    Gems ${run.gems}`,
         '',
-        `${LABEL[shop]}  level ${run.abilities[shop]} / ${ABILITY_MAX}`,
-        run.canUpgrade(shop) ? `[1] +1 level   ${run.coinPrice(shop)} coins` : 'Fully upgraded.',
+        `${LABEL[shop]}  level ${has} / ${gives.length}   ${gives[has - 1]}`,
+        coins ? `[1] ${gives[has]}   ${coins} coins` : 'Fully upgraded.',
         '',
         `${STORY.skills[skill].name}  level ${level} / ${levels.length}   ${effect(levels[level - 1])}`,
         price
@@ -82,6 +90,7 @@ export class ShopScene extends PanelScene {
 
   private buy(gem: boolean): void {
     const skill = SHOP_SKILL[this.shop];
+    if (!(gem ? run.gemPrice(skill) : run.coinPrice(this.shop))) return; // nothing left to buy
     const ok = gem ? run.buyWithGems(skill) : run.buyWithCoins(this.shop);
     const what = gem ? STORY.skills[skill].name : LABEL[this.shop];
     this.note

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DASH, TUNING } from '@/config/physics';
-import { ABILITY_EFFECT, ABILITY_MAX, SKILLS } from '@/config/run';
+import { ABILITY_LEVELS, SKILLS } from '@/config/run';
 import grove from '@/levels/grove/grove.json';
 
 const TILE = 32;
@@ -24,7 +24,7 @@ describe('the brown spikes of the Grove', () => {
   // enemies after a hit, spikes count only the usual time (Player.hurt). If this fails because he
   // got faster, the spikes have to get longer.
   it('are longer than the fastest hero can get', () => {
-    const run = TUNING.maxRun * (1 + ABILITY_EFFECT.speedPerLevel * (ABILITY_MAX - 1));
+    const run = TUNING.maxRun * Math.max(...ABILITY_LEVELS.speed);
     const jump = (2 * TUNING.jumpVelocity) / TUNING.gravity;
     const dash = DASH.durationMs / 1000;
     // A dash in the air holds him up, then he falls from rest. That gains most late in the jump.

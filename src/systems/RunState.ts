@@ -1,10 +1,9 @@
 import {
-  ABILITY_EFFECT,
-  ABILITY_MAX,
+  ABILITY_LEVELS,
   BANK_SHARE,
+  COIN_PRICES,
   LEVEL_ORDER,
   LEVEL_REWARD,
-  SHOP_PRICE,
   SHOP_SKILL,
   SKILLS,
   WAGER,
@@ -70,15 +69,20 @@ export class RunState {
   }
 
   get maxHp(): number {
-    return ABILITY_EFFECT.hpBase + ABILITY_EFFECT.hpPerLevel * (this.abilities.health - 1);
+    return this.ability('health');
   }
 
   get damage(): number {
-    return ABILITY_EFFECT.damageBase + ABILITY_EFFECT.damagePerLevel * (this.abilities.damage - 1);
+    return this.ability('damage');
   }
 
   get speedMultiplier(): number {
-    return 1 + ABILITY_EFFECT.speedPerLevel * (this.abilities.speed - 1);
+    return this.ability('speed');
+  }
+
+  /** What an ability gives at his level (see ABILITY_LEVELS). */
+  private ability(ability: AbilityId): number {
+    return ABILITY_LEVELS[ability][this.abilities[ability] - 1]!;
   }
 
   /** What a skill does at his level (see SKILLS), or undefined as long as nobody has taught him. */
@@ -141,21 +145,19 @@ export class RunState {
     return LEVEL_REWARD[level];
   }
 
-  coinPrice(ability: AbilityId): number {
-    return SHOP_PRICE.coinBase * this.abilities[ability];
-  }
-
-  canUpgrade(ability: AbilityId): boolean {
-    return this.abilities[ability] < ABILITY_MAX;
+  /** Coins for the next level of an ability. Undefined at the last one. */
+  coinPrice(ability: AbilityId): number | undefined {
+    return COIN_PRICES[this.abilities[ability] - 1];
   }
 
   /** +1 level of an ability for coins. */
   buyWithCoins(ability: AbilityId): boolean {
     const price = this.coinPrice(ability);
-    if (!this.canUpgrade(ability) || this.coins < price) return false;
+    if (price === undefined || this.coins < price) return false;
+    const { maxHp } = this;
     this.coins -= price;
     this.abilities[ability] += 1;
-    if (ability === 'health') this.heal(ABILITY_EFFECT.hpPerLevel);
+    this.heal(this.maxHp - maxHp);
     return true;
   }
 

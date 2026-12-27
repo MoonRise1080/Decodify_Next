@@ -95,17 +95,17 @@ The two starter levels were replaced by these five.
   - Invulnerability only counts against enemies. Spikes, water and thorns hurt again after 1.2s, and he blinks more faintly from then on.
   - If you start at a later world from Level Select, you know what the worlds before it teach.
 - **Shops.** A rescued villager reopens their shop in the village, with a trader at the counter.
-  - Coins raise its **ability** by a level (price = 8 × current level).
+  - Coins raise its **ability** by a level (8 coins for the first, rising to 60 for the last).
   - Gems improve its **skill**.
   - Each world hides one gem, and every son and every shadow drops one. Now and then a bat that swoops only once does, too.
 - **The gambler.** He waits before the shops and does not think much of you. Once you have faced a boss he stands by the portals, and once the first son is beaten he makes you an offer (`F`): all your coins, on beating a shadow.
   - The Youngest's shadow pays **2 times** the bet, the Middle Son's **3 times**, the Eldest's **4 times**. The first shadow you beat counts, and the gambler pays when you talk to him.
   - Come back to the village without a beaten shadow and the bet is **lost**, whether you fought or not. Restarting or leaving once the shadow is awake loses it too. The HUD shows a running bet.
 - **The gem keeper.** After the first son he stands before the shops and holds on to your gems, safe from death, until you take them back.
-- **Abilities** (up to level 8):
-  - Speed: +10% run speed per level.
-  - Damage: +0.5 attack damage per level.
-  - Health: +2 max HP per level (base 5).
+- **Abilities** (up to level 15):
+  - Speed: +6% run speed per level, up to +84%.
+  - Damage: +30% per level, up to +420%. At the last level a quick attack alone kills a mimic.
+  - Health: 5 max HP at first, +2 for the first upgrade and +1 for each one after it, up to 20.
 - **Hero.** The fire knight, with a timed attack chain (`Space` quick attack → `A` → `S` → `D`, damage 1/2/3/4), fixed-timeline combo windows independent of animation timing that queue attacks (75% move/jump speed while open), a stun when hit that breaks the chain, and a dash with afterimages once he has learned it.
 - **Enemies with health.** Every enemy has HP, flashes and is knocked back when hit, and drops coins.
   - **Slime:** hops over gaps.

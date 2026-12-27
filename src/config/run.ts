@@ -7,8 +7,6 @@ export type LevelId = 'ghat' | 'grove' | 'thicket' | 'keep';
 /** Portal order in the Hub. A portal opens when the previous level is cleared. */
 export const LEVEL_ORDER: LevelId[] = ['ghat', 'grove', 'thicket', 'keep'];
 
-export const ABILITY_MAX = 8;
-
 /** Clearing a level frees its captive, who opens this shop and teaches its skill. */
 export const LEVEL_REWARD: Partial<Record<LevelId, AbilityId>> = {
   ghat: 'speed',
@@ -41,21 +39,21 @@ export const SKILLS: Record<SkillId, { levels: number[]; gems: number[] }> = {
   invulnerability: { levels: [1500, 2000, 2500, 3000], gems: [3, 6, 9] },
 };
 
-export const ABILITY_EFFECT = {
-  /** Run speed multiplier per level above 1. */
-  speedPerLevel: 0.1,
-  /** Attack damage = base + perLevel * (level - 1). */
-  damageBase: 1,
-  damagePerLevel: 0.5,
-  /** Max HP = base + perLevel * (level - 1). */
-  hpBase: 5,
-  hpPerLevel: 2,
+/** What an ability gives at each level. */
+export const ABILITY_LEVELS: Record<AbilityId, number[]> = {
+  /** Times his run speed. The maps are tested up to here. */
+  speed: [1, 1.06, 1.12, 1.18, 1.24, 1.3, 1.36, 1.42, 1.48, 1.54, 1.6, 1.66, 1.72, 1.78, 1.84],
+  /** Times the damage of his attacks. From 5 on a quick attack alone kills a mimic. */
+  damage: [1, 1.3, 1.6, 1.9, 2.2, 2.5, 2.8, 3.1, 3.4, 3.7, 4, 4.3, 4.6, 4.9, 5.2],
+  /** Max HP, in hearts. */
+  health: [5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
 };
 
-export const SHOP_PRICE = {
-  /** Coins for +1 level: coinBase * current level. */
-  coinBase: 8,
-};
+/**
+ * Coins for each upgrade of an ability, the same in every shop. They rise slowly at first, so that
+ * the coins he finds before Haradhon make him strong enough, and then faster and faster.
+ */
+export const COIN_PRICES = [8, 9, 10, 11, 12, 14, 16, 20, 25, 31, 37, 44, 52, 60];
 
 /** The gambler pays a bet so many times over when the shadow in this level is beaten. */
 export const WAGER: Partial<Record<LevelId, number>> = { ghat: 2, grove: 3, thicket: 4 };
