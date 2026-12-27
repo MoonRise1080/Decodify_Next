@@ -107,7 +107,7 @@ The two starter levels were replaced by these five.
   - Damage: +30% per level, up to +420%. At the last level a quick attack alone kills a mimic.
   - Health: 5 max HP at first, +2 for the first upgrade and +1 for each one after it, up to 20.
 - **Hero.** The fire knight, with a timed attack chain (`Space` quick attack → `A` → `S` → `D`, damage 1/2/3/4), fixed-timeline combo windows independent of animation timing that queue attacks (75% move/jump speed while open), a stun when hit that breaks the chain, and a dash with afterimages once he has learned it.
-- **Enemies with health.** Every enemy has HP, flashes and is knocked back when hit, and drops coins.
+- **Enemies with health.** Every enemy has HP, flashes and stops for a moment when hit, and drops coins. Only bosses are pushed back.
   - **Slime:** hops over gaps.
   - **Rat:** charges when it sees you.
   - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost.

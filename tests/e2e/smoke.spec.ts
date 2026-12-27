@@ -625,15 +625,24 @@ test.describe('bosses, bats and spikes', () => {
       const { comboChain } = scene.player;
       let pressed = 0;
       let { hp } = boss;
+      let { x } = boss.body.center;
       scene.events.on('update', () => {
         const start = opening ? boss.brain.step?.do === 'rest' : boss.mark.visible;
         const ready = pressed === 0 ? start : comboChain.inWindow;
         if (pressed < 4 && comboChain.step === pressed - 1 && ready) press(...keys[pressed++]!);
         if (boss.hp < hp) {
           const { stunLeft, swinging } = boss.brain;
-          blows.push({ stun: stunLeft, swinging, mark: boss.mark.visible, x: boss.body.center.x });
+          // `from` is where the blow met him. Since then he has moved, on a slow computer farther.
+          blows.push({
+            stun: stunLeft,
+            swinging,
+            mark: boss.mark.visible,
+            from: x,
+            x: boss.body.center.x,
+          });
         }
         hp = boss.hp;
+        x = boss.body.center.x;
       });
       w.boss = boss;
     }, when === 'opening');
@@ -656,7 +665,7 @@ test.describe('bosses, bats and spikes', () => {
     expect(a).toMatchObject({ swinging: false, mark: false });
     expect(s.stun).toBeGreaterThan(400);
     expect(s.stun).toBeLessThanOrEqual(500);
-    expect(Math.abs(d.x - s.x)).toBeLessThan(15); // D has already begun to throw him back
+    expect(Math.abs(d.from - s.x)).toBeLessThan(15); // he stays in place until D lands
     expect(x - s.x).toBeGreaterThan(100);
     expect(swung).toBe(false);
     expect(errors, errors.join('\n')).toEqual([]);
