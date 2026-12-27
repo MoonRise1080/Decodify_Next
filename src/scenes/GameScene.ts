@@ -26,7 +26,7 @@ import { Coin } from '@/entities/Coin';
 import type { Captive } from '@/entities/Captive';
 import { Gem } from '@/entities/Gem';
 import { Approach } from '@/systems/Approach';
-import { Darkness } from '@/systems/Darkness';
+import { Fog } from '@/systems/Fog';
 import { HubPeople } from '@/systems/HubPeople';
 import { HubShops } from '@/systems/HubShops';
 import { Leaves } from '@/systems/Leaves';
@@ -73,7 +73,7 @@ export class GameScene extends Phaser.Scene {
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
-  private darkness?: Darkness;
+  private fog?: Fog;
   private leaves?: Leaves;
   private approach?: Approach;
   private hubShops?: HubShops;
@@ -140,10 +140,10 @@ export class GameScene extends Phaser.Scene {
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.safe = { x: spawn.x, y: spawn.y };
 
-    // Modular systems: hub shops and people, darkness. (Hero attacks live in Hero.ts.)
+    // Modular systems: hub shops and people, fog. (Hero attacks live in Hero.ts.)
     this.hubShops = def.id === 'hub' ? new HubShops(this) : undefined;
     this.hubPeople = def.id === 'hub' ? new HubPeople(this) : undefined;
-    this.darkness = theme.dark && def.theme === 'thicket' ? new Darkness(this) : undefined;
+    this.fog = theme.fog ? new Fog(this) : undefined;
 
     const offBoss = bus.on('boss:defeated', ({ id, shadow }) => this.onBossDefeated(id, shadow));
     this.events.once('shutdown', offBoss);
@@ -203,7 +203,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.carryRiders();
-    this.darkness?.update();
+    this.fog?.update();
     this.leaves?.update(delta);
     this.approach?.update();
     if (!this.hubShops?.update() && !this.hubPeople?.update()) this.updatePortals();

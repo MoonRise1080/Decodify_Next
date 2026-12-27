@@ -57,7 +57,7 @@ export class SpeechBox extends Phaser.GameObjects.Text {
     scene.add.existing(this);
     this.top = top;
     this.setWordWrapWidth(this.evenWidth());
-    // Over the dark, or nobody could read it there, but under a boss's warnings.
+    // Over the fog and the dark, or nobody could read it there, but under a boss's warnings.
     this.setOrigin(0.5, 1)
       .setDepth(DEPTH.effects + 5.5)
       .setAlpha(0);

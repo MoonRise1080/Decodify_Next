@@ -317,7 +317,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     walk: 0,
     close: 132,
     hover: 170,
-    wake: 150, // in the dark the hero sees 230 px
+    wake: 150, // in the fog the hero sees about 230 px
     sheet: {
       key: 'boss-son3',
       file: 'bosses/son3.png',

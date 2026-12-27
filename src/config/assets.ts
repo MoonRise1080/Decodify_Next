@@ -64,6 +64,8 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'bg-thicket-far', file: 'backgrounds/thicket/far.png' },
   { key: 'bg-thicket-wood', file: 'backgrounds/thicket/wood.png' },
   { key: 'bg-thicket-near', file: 'backgrounds/thicket/near.png' },
+  // How thick the fog is where (systems/Fog.ts). It repeats in both directions.
+  { key: 'bg-thicket-fog', file: 'backgrounds/thicket/fog.png' },
   // Layers of the Keep, also behind the title.
   { key: 'bg-keep-sky', file: 'backgrounds/keep/sky.png' },
   { key: 'bg-keep-clouds', file: 'backgrounds/keep/clouds.png' },

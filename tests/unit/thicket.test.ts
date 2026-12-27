@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import thicket from '@/levels/thicket/thicket.json';
+import { density } from '@/systems/mist';
 import type { SpawnSpec } from '@/types';
 
 const TILE = 32;
@@ -9,8 +10,6 @@ const BIRD_SIGHT = 280;
 const BIRD_DRIFT = 12;
 /** The hero's middle above his feet, px. */
 const HERO = 54;
-/** How far he sees in the dark (`SIGHT` in Darkness.ts), px. */
-const LIGHT = 230;
 
 const map = thicket.map;
 const objects = thicket.objects as unknown as SpawnSpec[];
@@ -58,7 +57,7 @@ const FORKS = [
   },
 ];
 
-/** It may confuse the player in the dark, but it must not punish him for a wrong turn. */
+/** It may confuse the player in the fog, but it must not punish him for a wrong turn. */
 describe('the Black Thicket', () => {
   it('has birds, slimes and mimics, but no rats', () => {
     expect(all('enemy.rat')).toEqual([]);
@@ -93,14 +92,18 @@ describe('the Black Thicket', () => {
 
   it.each(FORKS)('shows more coins on the right road than on $name', (fork) => {
     const { from, to, floor } = fork;
-    for (let column = from; column <= to; column++) {
-      const seen = [...all('coin'), ...all('gem')].filter(({ x, y }) => {
-        const passed = y === floor - 1 && x <= column; // he walked over it on his way here
-        const away = Math.hypot(middle(x) - middle(column), middle(y) - (floor * TILE - HERO));
-        return !passed && away < LIGHT;
-      });
-      const [right, wrong] = [seen.filter(fork.right).length, seen.filter(fork.wrong).length];
-      if (wrong || column === to) expect(right, `column ${column}`).toBeGreaterThan(wrong);
+    for (const thick of [0, 0.25, 0.5, 0.75, 1]) {
+      for (let column = from; column <= to; column++) {
+        /** How many coins of a road he sees: one half hidden by the fog counts as half a coin. */
+        const seen = (road: (spawn: SpawnSpec) => boolean) =>
+          [...all('coin'), ...all('gem')].filter(road).reduce((sum, { x, y }) => {
+            if (y === floor - 1 && x <= column) return sum; // he took it on his way here
+            const away = Math.hypot(middle(x) - middle(column), middle(y) - (floor * TILE - HERO));
+            return sum + 1 - density(away, thick);
+          }, 0);
+        const where = `column ${column}, fog ${thick}`;
+        expect(seen(fork.right), where).toBeGreaterThan(seen(fork.wrong));
+      }
     }
   });
 

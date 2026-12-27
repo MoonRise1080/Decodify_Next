@@ -89,6 +89,8 @@ export interface Theme {
   ground?: string;
   /** Leaves in the wind, and behind the feet of a hero who runs (systems/Leaves.ts). */
   leaves?: boolean;
+  /** Thick fog hides what is not close to the hero (systems/Fog.ts). */
+  fog?: boolean;
 }
 
 /** Payloads for the global event bus. Add your own events here. */

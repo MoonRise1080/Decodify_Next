@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BOSS_LOOKS, BOSS_SCALE, bossHp, BOSSES, scaledHp, type BossId } from '@/content/bosses';
+import { SIGHT } from '@/systems/mist';
 import { RunState } from '@/systems/RunState';
 
 /** Width and height of a PNG, from its header. */
@@ -60,8 +61,8 @@ describe.each(Object.keys(BOSSES) as BossId[])('boss sheet of %s', (id) => {
   });
 
   it('waits until the hero can see him, and wakes before the hero can strike', () => {
-    // The hero sees about 390 px ahead, or 230 px in the dark Thicket, and reaches 106 px.
-    expect(BOSSES[id].wake).toBeLessThan(id === 'son3' ? 230 : 390);
+    // The hero sees about 390 px ahead, or `SIGHT` in the fog of the Thicket, and reaches 106 px.
+    expect(BOSSES[id].wake).toBeLessThan(id === 'son3' ? SIGHT : 390);
     expect(BOSSES[id].wake).toBeGreaterThan(106 + (sheet.body.w * BOSS_SCALE) / 2);
   });
 });

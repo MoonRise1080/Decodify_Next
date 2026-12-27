@@ -12,11 +12,12 @@ import { bossLine } from '@/systems/BossLines';
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
  * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
  * his sons and strikes from the dark first, that a bat pauses after its swoop, or
- * is gone in the Thicket, that a restart gives up what was picked up, that the health bar stays empty
- * until the hero wakes in the village, that the gambler pays both kinds of bet and keeps a lost one,
- * that gems are safe with their keeper, that a villager tells his story over his head, that another
- * teaches a skill and improves it for a gem, that the hero cannot dash through an enemy or spikes, and
- * that nobody gets through spikes heart by heart — all without a runtime error.
+ * is gone in the Thicket, that the fog there is thin around the hero, that a restart gives up what was
+ * picked up, that the health bar stays empty until the hero wakes in the village, that the gambler
+ * pays both kinds of bet and keeps a lost one, that gems are safe with their keeper, that a villager
+ * tells his story over his head, that another teaches a skill and improves it for a gem, that the
+ * hero cannot dash through an enemy or spikes, and that nobody gets through spikes heart by heart —
+ * all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -946,6 +947,33 @@ test.describe('bosses, bats and spikes', () => {
     const { from, to, hurt } = await page.evaluate(() => (window as { swoop?: any }).swoop);
     expect(to - from, 'flies on past the hero').toBeGreaterThan(230);
     expect(hurt).toBeGreaterThan(0);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('the fog of the Thicket is thin around the hero, wherever he goes', async ({ page }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'thicket');
+    for (const tiles of [0, 14]) {
+      await page.evaluate((tiles) => {
+        const { player } = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+        player.body.reset(player.x + tiles * 32, player.y - tiles * 8);
+      }, tiles);
+      await page.waitForTimeout(300);
+      // How much it hides at the hero and at both edges of the screen, from 0 to 255.
+      const [hero, left, right] = await page.evaluate(() => {
+        const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+        const { image, texture } = scene.fog;
+        const { player, cameras } = scene;
+        const row = Math.round((player.y - image.y) / image.scaleY);
+        return [player.x, cameras.main.scrollX, cameras.main.scrollX + 959].map((x) => {
+          const column = Math.round((x - image.x) / image.scaleX);
+          return texture.context.getImageData(column, row, 1, 1).data[3];
+        });
+      });
+      expect(hero).toBeLessThan(40);
+      if (tiles) expect(left).toBe(255);
+      expect(right).toBe(255);
+    }
     expect(errors, errors.join('\n')).toEqual([]);
   });
 

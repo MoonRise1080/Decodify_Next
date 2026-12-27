@@ -71,7 +71,7 @@ To test any world in seconds: **Title → `L` → `U` → pick a card**.
 | Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued, the gem keeper after the first son. The gambler and five others are here from the start, and more people come with every son you beat |
 | I | The Drowned Ghat (`ghat`) | River banks in daylight, with a castle on a hill beyond the water; cursed water pits burn on touch; the way leads down from a cliff, over thin platforms and gliding paddles | Slime, Rat | **Youngest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall, and the dash |
 | II | The Pale Grove (`grove`) | Orange woods on a pale, windy autumn day, made for running: long flat stretches, springs up to the canopy, spike pits, a gliding paddle | Rat, Slime, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge, and faster attacks |
-| III | The Black Thicket (`thicket`) | A misty wood in darkness: you only see a circle of light around the hero. Paddles over thorn pits, and roads that look right but lead nowhere or back; a wrong turn costs time, never health, and ends at a small trove, but where the road forks, more coins lie on the right one | Bat, Slime, Mimic | **Eldest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut, and longer invulnerability after a hit |
+| III | The Black Thicket (`thicket`) | A wood in thick fog: you only see what is close to the hero, and the trunks looming behind it. Paddles over thorn pits, and roads that look right but lead nowhere or back; a wrong turn costs time, never health, and ends at a small trove, but where the road forks, more coins lie on the right one | Bat, Slime, Mimic | **Eldest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut, and longer invulnerability after a hit |
 | IV | Haradhon's Keep (`keep`) | The snowy way up to the castle, under a red evening: two spike pits with gliding paddles and a lift, a horde on each step, a long drop, then an empty, silent walk past torches and graves until Haradhon wakes | Slime hordes, Mimic | **Haradhon, Vessel of the Curse** (crowned king: three-swing combos, and his sons' leap and charge; calls their shadows, then strikes from the dark) | none: ending scene |
 
 The two starter levels were replaced by these five.
@@ -122,7 +122,7 @@ The two starter levels were replaced by these five.
   - **Slime:** hops over gaps.
   - **Rat:** charges when it sees you.
   - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost.
-  - **Golden bat:** swoops through you once and is gone. All bats in the Thicket, where they come out of the dark, and two beside springs in the Grove. Bring one down and it drops 5 coins, or one time in five a gem instead.
+  - **Golden bat:** swoops through you once and is gone. All bats in the Thicket, where they come out of the fog, and two beside springs in the Grove. Bring one down and it drops 5 coins, or one time in five a gem instead.
   - **Mimic:** looks and moves like a slime until you come close.
 - **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he speaks, in a box over his head, and his HP bar appears.
   - **They know how often you died.** The Youngest mocks you for every death so far, the Middle Son and the Eldest for each time their younger brothers killed you. Haradhon quietly counts how often you could have spared his sons, and came back instead. The lines change as the number grows, and when you return to the same boss.
@@ -157,11 +157,12 @@ The two starter levels were replaced by these five.
 | What people say, over their heads | `src/ui/SpeechBox.ts` |
 | Hub shops and shop screen | `src/systems/HubShops.ts`, `src/scenes/ShopScene.ts` |
 | People of the village | `src/systems/Villagers.ts` (who is there, where, and what they say and take), `src/systems/HubPeople.ts`, `src/scenes/TalkScene.ts` (gambler and gem keeper), the bet itself in `src/systems/RunState.ts` |
-| Darkness, audio, sprite strips | `src/systems/Darkness.ts`, `src/core/audio.ts`, `src/core/creatures.ts` |
+| Fog and darkness | `src/systems/Fog.ts` and `src/systems/mist.ts` (the Thicket: how it looks, and how thick it is where), `src/systems/Darkness.ts` (Haradhon) |
+| Audio, sprite strips | `src/core/audio.ts`, `src/core/creatures.ts` |
 | Levels | `src/levels/{hub,ghat,grove,thicket,keep}/*.json` |
 | Story text | `src/content/story.ts` |
 | Ending | `src/scenes/EndingScene.ts` |
-| Tests | `tests/unit/runState.test.ts` (run, shops, skills, death rule, judge mode), `tests/unit/combo.test.ts` (attack timing), `tests/unit/villagers.test.ts` (who is in the village and what they tell, bets, gem keeper), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts`, `tests/unit/bossLines.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases, lines and art), `tests/e2e/smoke.spec.ts` |
+| Tests | `tests/unit/runState.test.ts` (run, shops, skills, death rule, judge mode), `tests/unit/combo.test.ts` (attack timing), `tests/unit/villagers.test.ts` (who is in the village and what they tell, bets, gem keeper), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts`, `tests/unit/bossLines.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases, lines and art), `tests/unit/mist.test.ts` (fog), `tests/e2e/smoke.spec.ts` |
 
 ## AI features and offline behaviour
 
@@ -175,7 +176,7 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | Enemies: Slime, Rat, Bat, Mimic | *Monsters Creatures Fantasy 2*, itch.io | Free pack licence |
 | Bosses: Youngest, Middle and Eldest Son, Haradhon | *Martial Hero 2*, *Martial Hero 3*, *Evil Wizard 2*, *Medieval King Pack 2*; repacked into one sheet each. The shockwave spirit is cut from *Evil Wizard 2*, and the shadows are recoloured from the same sheets | CC0 (licence file in each pack) |
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
-| Village hub art, the ground and moving platforms of the levels, the backgrounds of the levels and the title, the Ghat's water, the Grove's leaves, and the Keep's torches, statues and graves | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tiles, the platforms, the layers of the backgrounds, the leaves and the statues are cut or put together from pieces of the same packs | Use in games allowed; redistributing the raw files is not, so only the composed and cut images ship |
+| Village hub art, the ground and moving platforms of the levels, the backgrounds of the levels and the title, the Ghat's water, the Thicket's fog, the Grove's leaves, and the Keep's torches, statues and graves | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tiles, the platforms, the layers of the backgrounds, the fog, the leaves and the statues are cut or put together from pieces of the same packs | Use in games allowed; redistributing the raw files is not, so only the composed and cut images ship |
 | The hero's health bar | The yellow bar of the *Hp bar* pack by [GandalfHardcore](https://gandalfhardcore.itch.io/), made longer | Same as above |
 | The people of the village, except the traders | *Character Asset Pack* by [GandalfHardcore](https://gandalfhardcore.itch.io/), put together from its bodies, clothes and hair, some of them recoloured | Same as above |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |

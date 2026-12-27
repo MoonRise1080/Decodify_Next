@@ -5,7 +5,7 @@ import type { GameScene } from '@/scenes/GameScene';
 import type { Arena } from '@/systems/Arena';
 import { run } from '@/systems/RunState';
 
-/** Over the Thicket's darkness, so warnings and shockwaves are always seen. */
+/** Over the fog of the Thicket and Haradhon's dark, so warnings and shockwaves are always seen. */
 export const GLOW_DEPTH = DEPTH.effects + 6;
 
 /**
