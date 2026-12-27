@@ -173,7 +173,8 @@ test('beating the Ghat boss opens the next portal and leaves his shadow behind',
   await page.evaluate(() => {
     const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
     const captive = scene.captives[0];
-    scene.player.body.reset(captive.trigger.x, captive.trigger.y);
+    // Above the ground: with his feet in it he would sink.
+    scene.player.body.reset(captive.trigger.x, captive.trigger.y - 20);
   });
 
   // About 4 s of play, but twice that with all tests running at once.
@@ -929,6 +930,40 @@ test.describe('bosses, bats and spikes', () => {
     const { edge, backTo } = await page.evaluate(() => (window as { spikes?: any }).spikes);
     // He blinks after a hit and runs on into the spikes. He is still put back to where they begin.
     for (const x of backTo) expect(x).toBeLessThan(edge);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('he gets up a wall that he presses against, and cannot hang on it', async ({ page }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'ghat');
+    // At the wall of three tiles where the low ground ends.
+    const wall = await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      for (const enemy of [...scene.groups.enemies.getChildren()]) enemy.destroy();
+      const { map } = scene.levelDef;
+      const top = (x: number) => map.findIndex((row: string) => row[x] === '#');
+      const x = 28;
+      const { body } = scene.player;
+      body.reset(x * 32 - 12, top(x - 1) * 32 - (body.bottom - scene.player.y) - 1);
+      const seen = { below: top(x - 1) * 32, above: top(x) * 32, stoodAt: new Set<number>() };
+      scene.events.on('update', () => {
+        if (body.blocked.down) seen.stoodAt.add(Math.round(body.bottom));
+      });
+      Object.assign(window, { seen });
+      return { below: seen.below, above: seen.above };
+    });
+    expect(wall.below - wall.above).toBe(3 * 32);
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(() => (window as { seen?: any }).seen.stoodAt.size > 0);
+    await page.keyboard.down('ArrowUp');
+    await page.waitForFunction(() => {
+      const { seen } = window as { seen?: any };
+      return seen.stoodAt.has(seen.above);
+    });
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.up('ArrowRight');
+    const stoodAt = await page.evaluate(() => [...(window as { seen?: any }).seen.stoodAt]);
+    expect(stoodAt.sort()).toEqual([wall.above, wall.below].sort());
     expect(errors, errors.join('\n')).toEqual([]);
   });
 });

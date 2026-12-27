@@ -9,6 +9,7 @@ import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
 import { groundFrame, platformFrame } from '@/systems/ground';
+import { groundRuns, type TileRun } from '@/systems/runs';
 import { tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
@@ -184,42 +185,30 @@ export class LevelManager {
    * fewer collision checks and no "catching" on seams between tiles.
    */
   private buildBodies(): void {
+    const is = (kind: TileKind) => (x: number, y: number) => this.kindAt(x, y) === kind;
     for (let y = 0; y < this.heightTiles; y++) {
-      this.buildRunsInRow(y, 'solid', false);
-      this.buildRunsInRow(y, 'oneway', true);
+      for (const run of groundRuns(this.widthTiles, y, is('solid'))) {
+        this.solids.add(this.addBody(run, y));
+      }
+      // Only the top face of a thin platform collides: jump up through it, stand on top.
+      const thin = is('oneway');
+      for (const { x, count } of groundRuns(
+        this.widthTiles,
+        y,
+        (nx, ny) => ny === y && thin(nx, y),
+      )) {
+        const top = { x, count, up: true, down: false, left: false, right: false };
+        this.oneways.add(this.addBody(top, y));
+      }
     }
   }
 
-  private buildRunsInRow(y: number, kind: TileKind, oneWay: boolean): void {
-    let runStart = -1;
-
-    const close = (endExclusive: number) => {
-      if (runStart < 0) return;
-      const count = endExclusive - runStart;
-      const width = count * this.tileSize;
-      const cx = runStart * this.tileSize + width / 2;
-      const cy = y * this.tileSize + this.tileSize / 2;
-
-      const rect = this.scene.add.rectangle(cx, cy, width, this.tileSize, 0x000000, 0);
-      this.scene.physics.add.existing(rect, true);
-      const body = rect.body as Phaser.Physics.Arcade.StaticBody;
-      if (oneWay) {
-        // Only the top face collides: jump up through it, stand on top.
-        body.checkCollision.down = false;
-        body.checkCollision.left = false;
-        body.checkCollision.right = false;
-        this.oneways.add(rect);
-      } else {
-        this.solids.add(rect);
-      }
-      runStart = -1;
-    };
-
-    for (let x = 0; x <= this.widthTiles; x++) {
-      const matches = x < this.widthTiles && this.kindAt(x, y) === kind;
-      if (matches && runStart < 0) runStart = x;
-      if (!matches) close(x);
-    }
+  private addBody({ x, count, ...faces }: TileRun, y: number): Phaser.GameObjects.Rectangle {
+    const T = this.tileSize;
+    const rect = this.scene.add.rectangle((x + count / 2) * T, (y + 0.5) * T, count * T, T, 0, 0);
+    this.scene.physics.add.existing(rect, true);
+    Object.assign((rect.body as Phaser.Physics.Arcade.StaticBody).checkCollision, faces);
+    return rect;
   }
 
   private spawnObjects(): void {
