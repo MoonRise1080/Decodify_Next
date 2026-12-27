@@ -33,9 +33,6 @@ import { Leaves } from '@/systems/Leaves';
 import { revisitLevel } from '@/systems/Revisit';
 import { run } from '@/systems/RunState';
 
-/** Base run speed before the speed ability, captured once (after tuning overrides load). */
-let baseMaxRun: number | undefined;
-
 import type { LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
@@ -113,9 +110,6 @@ export class GameScene extends Phaser.Scene {
     gameState.startLevel(def.id);
     const betLost = run.enterLevel(def.id);
 
-    // Speed ability scales the run speed.
-    baseMaxRun ??= TUNING.maxRun;
-    TUNING.maxRun = baseMaxRun * run.speedMultiplier;
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;

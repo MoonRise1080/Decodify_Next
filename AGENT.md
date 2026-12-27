@@ -83,7 +83,7 @@ public/audio/             Optional audio files
 - **Strict TypeScript:** `noImplicitOverride` and `noFallthroughCasesInSwitch` are on; use `override` when overriding base methods.
 - **Level edits:** every level must pass `npm run validate`; gameplay-critical placements (hub portals tied to `src/config/hub.ts`, captives, bosses, exits) must remain reachable.
 - **Audio:** prefer `playSfx` over raw `scene.sound.play` so missing audio remains a silent no-op.
-- **Tuning panel:** `` ` `` / `~` opens the live physics panel; mutable `TUNING` values persist locally via `decodify.tuning.v1`.
+- **Tuning panel:** `` ` `` / `~` opens the live physics panel; mutable `TUNING` values persist locally via `decodify.tuning.v1`. Never write an upgrade into `TUNING`, or the panel saves it: the speed ability is applied in `Hero.moveSpeed`.
 
 ## Verification
 

@@ -99,7 +99,7 @@ export class Hero extends Player {
   }
 
   protected override get moveSpeed(): number {
-    return TUNING.maxRun * this.comboScale;
+    return TUNING.maxRun * run.speedMultiplier * this.comboScale;
   }
 
   protected override get jumpSpeed(): number {
