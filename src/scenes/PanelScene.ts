@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { bus } from '@/core/EventBus';
 import { input } from '@/systems/InputManager';
 
 /**
@@ -14,6 +15,7 @@ export abstract class PanelScene extends Phaser.Scene {
   protected abstract choose(key: 1 | 2): void;
 
   protected openPanel(title: string, width: number, height: number): void {
+    bus.emit('toast', { text: '' }); // a message would lie over the window
     const cx = GAME.WIDTH / 2;
     const cy = GAME.HEIGHT / 2;
     this.add

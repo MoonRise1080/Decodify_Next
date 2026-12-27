@@ -61,7 +61,7 @@ export const STORY = {
     /**
      * In his lines {n} becomes "two" or "three", and {N} the same with a capital letter. {rates}
      * becomes "two times for the youngest and three times for the middle one", as far as the sons
-     * are beaten.
+     * are beaten. {stage} becomes one of his `stages`.
      */
     gambler: {
       name: 'The Gambler',
@@ -77,12 +77,21 @@ export const STORY = {
       /** Every time after that. */
       again:
         'Yo warrior. You know the drill. Give me all your money, go fight shadows, you get {rates}, all or nothing. You up for it?',
-      /** While a bet is on. */
+      /** Added to each of these offers, as long as the hero has not been in the next stage. */
+      dare: 'Or, if you feel lucky: clear {stage} on your very first try, and you get your gold back and a gem.',
+      /** He pays for a stage. */
+      paidGem:
+        'On your very first try? Huh. Fine, a deal is a deal. Here is your gold, and here is your gem. The shadows are still out there, if you want to go again.',
+      /** While a bet is on, on a shadow or on a stage. */
       waiting: 'Your gold is with me now. Come back without beating a shadow, and it stays with me.',
+      waitingForStage:
+        'Your gold is with me now. You get one try at {stage}. Die, leave or start over there, and it stays with me.',
       /** Written under his offers. */
-      rule: 'Come back without beating a shadow, and the bet is lost.',
+      rule: 'Come back empty-handed, and the bet is lost.',
       sons: { ghat: 'the youngest', grove: 'the middle one', thicket: 'the eldest' },
+      stages: { grove: 'the Pale Grove', thicket: 'the Black Thicket' },
       owes: (coins: number) => `The gambler owes you ${coins} coins.`,
+      owesGem: 'The gambler owes you a gem.',
       keeps: (coins: number) => `Your bet is lost. The gambler keeps your ${coins} coins.`,
     },
     /** He is there once the first son is beaten. */

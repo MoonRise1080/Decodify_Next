@@ -510,9 +510,11 @@ export class GameScene extends Phaser.Scene {
 
     // Captive rescued: skill learned, shop opens, next portal opens.
     const shop = run.clearLevel(this.levelDef.id as LevelId);
-    const message = shop
+    const news = shop
       ? `${STORY.skills[SHOP_SKILL[shop]].learned} ${STORY.shops[shop].title} is open, and a new portal awakens.`
       : 'You return to the village.';
+    const wonGem = run.bet?.stage === this.levelDef.id;
+    const message = wonGem ? `${news} ${STORY.people.gambler.owesGem}` : news;
     bus.emit('run:changed', {});
 
     bus.emit('level:complete', {

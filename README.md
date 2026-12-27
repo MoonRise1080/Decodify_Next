@@ -97,10 +97,10 @@ The two starter levels were replaced by these five.
 - **Shops.** A rescued villager reopens their shop in the village, with a trader at the counter.
   - Coins raise its **ability** by a level (8 coins for the first, rising to 60 for the last).
   - Gems improve its **skill**.
-  - Each world hides one gem, and every son and every shadow drops one. Now and then a golden bat does, too.
-- **The gambler.** He waits before the shops and does not think much of you. Once you have faced a boss he stands by the portals, and once the first son is beaten he makes you an offer (`F`): all your coins, on beating a shadow.
-  - The Youngest's shadow pays **2 times** the bet, the Middle Son's **3 times**, the Eldest's **4 times**. The first shadow you beat counts, and the gambler pays when you talk to him.
-  - Come back to the village without a beaten shadow and the bet is **lost**, whether you fought or not. Restarting or leaving once the shadow is awake loses it too. The HUD shows a running bet.
+  - Each world hides one gem, and every son and every shadow drops one. Now and then a golden bat does, too, and the gambler bets some.
+- **The gambler.** He waits before the shops and does not think much of you. Once you have faced a boss he stands by the portals, and once the first son is beaten he makes you an offer (`F`): all your coins, on a shadow or on the next world. He pays when you talk to him, and the HUD shows a running bet.
+  - **A shadow:** the Youngest's pays **2 times** the bet, the Middle Son's **3 times**, the Eldest's **4 times**. The first one you beat counts. Come back to the village without a beaten shadow and the bet is **lost**, whether you fought or not. Restarting or leaving once the shadow is awake loses it too.
+  - **The next world:** clear it on your very first try, and you get your coins back **and a gem**. Dying, leaving or restarting there loses the bet. He only offers this for a world you have never been in, and not for Haradhon's Keep.
 - **The gem keeper.** After the first son he stands before the shops and holds on to your gems, safe from death, until you take them back.
 - **Abilities** (up to level 15):
   - Speed: +6% run speed per level, up to +84%.

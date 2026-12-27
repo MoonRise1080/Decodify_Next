@@ -16,15 +16,17 @@ import type { BossId } from '@/content/bosses';
 export type Abilities = Record<AbilityId, number>;
 export type Skills = Record<SkillId, number>;
 
-/** All the coins the hero had, bet with the gambler on beating the shadow of a son. */
+/** All the coins the hero had, bet with the gambler. */
 export interface Bet {
   coins: number;
-  /** A shadow is beaten: the gambler owes him this many times the coins. Until then 0. */
+  /** He bet on clearing this stage at his first try, for a gem. Without it, on beating a shadow. */
+  stage?: LevelId;
+  /** Won: the gambler owes him this many times the coins, and for a stage the gem. Until then 0. */
   times: number;
   /** He has left the village since. */
   out: boolean;
-  /** A shadow has woken to him since. */
-  fought: boolean;
+  /** A shadow has woken to him since, or he is in the stage he bet on: now he wins or loses. */
+  begun: boolean;
 }
 
 /**
@@ -42,6 +44,8 @@ export class RunState {
   /** Levels of his skills: 0 as long as nobody has taught him. */
   skills: Skills = { dash: 0, attackSpeed: 0, invulnerability: 0 };
   cleared = new Set<LevelId>();
+  /** Stages he has been in, cleared or not. */
+  tried = new Set<LevelId>();
   deaths = 0;
   /** How many of those deaths each boss caused: every death from the start of his fight to its end. */
   deathsTo: Record<BossId, number> = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
@@ -50,7 +54,7 @@ export class RunState {
   /** He has stood before a boss. */
   faced = false;
   bet: Bet | null = null;
-  /** Bets he has made, and won. */
+  /** Bets he has made, and those on a shadow that he has won. */
   bets = 0;
   betsWon = 0;
   /** He lost a bet, and the gambler has not said a word about it yet. */
@@ -110,22 +114,25 @@ export class RunState {
    *
    * Who starts at a later stage by Level Select knows what the villagers of those before it teach.
    *
-   * A bet is lost here, too: when he is back in the village without having beaten a shadow, or
-   * anywhere once he ran from one. Returns the coins that cost him.
+   * A bet is lost here, too. One on a shadow: back in the village without having beaten any, or
+   * anywhere once he ran from one. One on a stage: wherever he goes after he was in it, or if he
+   * starts it again. Returns the coins that cost him.
    */
   enterLevel(level: string): number {
     const before = this.allOpen ? LEVEL_ORDER.length : LEVEL_ORDER.indexOf(level as LevelId);
     for (const earlier of LEVEL_ORDER.slice(0, Math.max(0, before))) this.learnFrom(earlier);
     const home = level === 'hub';
     this.purse = home ? null : { coins: this.coins, gems: this.gems };
+    if (!home) this.tried.add(level as LevelId);
     const { bet } = this;
     if (!bet || bet.times) return 0;
-    if (bet.fought || (bet.out && home)) {
+    if (bet.begun || (bet.out && home && !bet.stage)) {
       this.bet = null;
       this.betLost = true;
       return bet.coins;
     }
     bet.out ||= !home;
+    bet.begun = level === bet.stage;
     return 0;
   }
 
@@ -142,6 +149,7 @@ export class RunState {
     if (this.cleared.has(level)) return undefined;
     this.cleared.add(level);
     this.learnFrom(level);
+    if (this.bet?.stage === level) this.bet.times = 1; // still his first try, or the bet were gone
     return LEVEL_REWARD[level];
   }
 
@@ -186,24 +194,35 @@ export class RunState {
     return LEVEL_ORDER.filter((level) => WAGER[level] && this.cleared.has(level));
   }
 
-  /** The gambler takes all the coins. */
-  placeBet(): boolean {
+  /**
+   * The stage the gambler bets a gem on: the one after the last son beaten, as long as the hero has
+   * not been in it. Not the Keep, because the run ends there.
+   */
+  get dare(): LevelId | undefined {
+    const last = this.shadows.at(-1);
+    const next = last && LEVEL_ORDER[LEVEL_ORDER.indexOf(last) + 1];
+    return next && next !== 'keep' && !this.tried.has(next) ? next : undefined;
+  }
+
+  /** The gambler takes all the coins: on beating a shadow, or on the stage that is his `dare`. */
+  placeBet(stage?: LevelId): boolean {
     if (this.bet || this.coins === 0 || this.shadows.length === 0) return false;
-    this.bet = { coins: this.coins, times: 0, out: false, fought: false };
+    if (stage && stage !== this.dare) return false;
+    this.bet = { coins: this.coins, stage, times: 0, out: false, begun: false };
     this.coins = 0;
     this.bets += 1;
     this.betLost = false;
     return true;
   }
 
-  /** A shadow wakes: who runs from it now loses his bet. */
+  /** A shadow wakes: who runs from it now loses his bet on it. */
   faceShadow(): void {
-    if (this.bet) this.bet.fought = true;
+    if (this.bet && !this.bet.stage) this.bet.begun = true;
   }
 
   /** The shadow in this level is beaten. Returns what the gambler owes for it; the first one counts. */
   beatShadow(level: LevelId): number {
-    if (!this.bet || this.bet.times) return 0;
+    if (!this.bet || this.bet.stage || this.bet.times) return 0;
     this.bet.times = WAGER[level] ?? 0;
     return this.bet.coins * this.bet.times;
   }
@@ -213,8 +232,9 @@ export class RunState {
     const { bet } = this;
     if (!bet?.times) return null;
     this.coins += bet.coins * bet.times;
+    if (bet.stage) this.gems += 1;
+    else this.betsWon += 1;
     this.bet = null;
-    this.betsWon += 1;
     return bet;
   }
 
@@ -270,6 +290,7 @@ export class RunState {
     this.abilities = { speed: 1, damage: 1, health: 1 };
     this.skills = { dash: 0, attackSpeed: 0, invulnerability: 0 };
     this.cleared.clear();
+    this.tried.clear();
     this.hp = this.maxHp;
   }
 

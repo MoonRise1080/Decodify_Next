@@ -161,12 +161,18 @@ export class HudScene extends Phaser.Scene {
     this.coinsText.setText(`${run.coins}`);
     this.gemsText.setText(`${run.gems}`);
     const a = run.abilities;
-    const { bet } = run;
-    const wager = !bet ? '' : bet.times ? `  WON ${bet.coins * bet.times}` : `  BET ${bet.coins}`;
-    this.scoreText.setText(`SPD ${a.speed}  DMG ${a.damage}  HP ${a.health}${wager}`);
+    this.scoreText.setText(`SPD ${a.speed}  DMG ${a.damage}  HP ${a.health}${this.wager()}`);
     const filled = '♥'.repeat(run.hp);
     const empty = '♡'.repeat(Math.max(0, run.maxHp - run.hp));
     this.livesText.setText(run.maxHp > 10 ? `♥ ${run.hp}/${run.maxHp}` : filled + empty);
+  }
+
+  /** What the gambler holds, or what he owes. */
+  private wager(): string {
+    const { bet } = run;
+    if (!bet) return '';
+    if (!bet.times) return `  BET ${bet.coins}`;
+    return bet.stage ? '  WON GEM' : `  WON ${bet.coins * bet.times}`;
   }
 
   private createBossBar(y: number): BossBar {
@@ -194,10 +200,12 @@ export class HudScene extends Phaser.Scene {
     this.toast.setY(this.waitingBar.box.visible ? TOAST_Y.underBar : TOAST_Y.usual);
   }
 
+  /** Show a message. Without a text, the one that is there goes. */
   private showToast(text: string): void {
     this.tweens.killTweensOf(this.toast);
     this.toastTimer?.remove();
     this.toast.setText(text).setAlpha(0);
+    if (!text) return;
 
     // Short messages leave sooner: ~1.8 s plus reading time, capped at 4.5 s.
     const hold = Math.min(4500, 1800 + text.length * 35);

@@ -31,8 +31,9 @@ interface Villager {
 }
 
 const { gambler, gemKeeper } = STORY.people;
-/** What the gambler calls the son whose shadow waits in a level. */
+/** What the gambler calls the son whose shadow waits in a level, and the level itself. */
 const sons: Partial<Record<LevelId, string>> = gambler.sons;
+const stages: Partial<Record<LevelId, string>> = gambler.stages;
 
 export const VILLAGERS = {
   gambler: {
@@ -63,8 +64,15 @@ export type VillagerId = keyof typeof VILLAGERS;
 
 function talkToGambler(run: RunState): Talk {
   const paid = run.collectBet();
-  const { bet, coins } = run;
+  const { bet, coins, dare } = run;
   const stake = bet?.coins ?? coins;
+  const forStage = (stage: LevelId) =>
+    `${stake ? amount(stake, 'coin') : 'Your coins'} + 1 gem for ${stages[stage]}, on the first try`;
+  if (bet?.stage) {
+    const says = gambler.waitingForStage.replace('{stage}', stages[bet.stage]!);
+    return { says, facts: [forStage(bet.stage)], answers: [] };
+  }
+
   const facts = run.shadows.map((level) => {
     const times = WAGER[level]!;
     const sum = stake
@@ -74,15 +82,21 @@ function talkToGambler(run: RunState): Talk {
   });
   if (bet) return { says: gambler.waiting, facts, answers: [] };
 
+  if (dare) facts.push(forStage(dare));
   facts.push(gambler.rule);
-  const deed = paid ? `He pays you ${amount(paid.coins * paid.times, 'coin')}.` : undefined;
+  const gem = paid?.stage ? ' and a gem' : '';
+  const deed = paid ? `He pays you ${amount(paid.coins * paid.times, 'coin')}${gem}.` : undefined;
   let says: string = fillIn(gambler.offer, WAGER.ghat!);
-  if (paid && run.betsWon === 1) says = fillIn(gambler.paid, paid.times);
+  if (paid?.stage) says = gambler.paidGem;
+  else if (paid && run.betsWon === 1) says = fillIn(gambler.paid, paid.times);
   else if (run.bets) says = gambler.again.replace('{rates}', rates(run));
-  const answer = coins
-    ? { text: `Bet all your ${amount(coins, 'coin')}`, act: () => run.placeBet() }
-    : { text: 'You have no coins to bet' };
-  return { deed, says, facts, answers: [answer] };
+  if (dare) says += ` ${gambler.dare.replace('{stage}', stages[dare]!)}`;
+
+  if (!coins) return { deed, says, facts, answers: [{ text: 'You have no coins to bet' }] };
+  const all = `Bet all your ${amount(coins, 'coin')} on`;
+  const answers = [{ text: `${all} a shadow`, act: () => run.placeBet() }];
+  if (dare) answers.push({ text: `${all} ${stages[dare]}`, act: () => run.placeBet(dare) });
+  return { deed, says, facts, answers };
 }
 
 function talkToGemKeeper(run: RunState): Talk {

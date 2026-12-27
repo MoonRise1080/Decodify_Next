@@ -13,7 +13,7 @@ import { bossLine } from '@/systems/BossLines';
  * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
  * his sons and strikes from the dark first, that a bat pauses after its swoop, or
  * is gone in the Thicket, that a restart gives up what was picked up, that the gambler
- * pays a bet and keeps a lost one, that gems are safe with their keeper, that a villager
+ * pays both kinds of bet and keeps a lost one, that gems are safe with their keeper, that a villager
  * teaches a skill and improves it for a gem, that the hero cannot dash through an enemy or
  * spikes, and that nobody gets through spikes heart by heart — all without a runtime error.
  *
@@ -272,11 +272,16 @@ test.describe('the village', () => {
     await enter(page, 'ghat');
     await collect(page);
     await strike(page, 0.001); // he wakes
+    await complete(page);
+    expect(await money(page)).toEqual([10, 1]);
+  }
+
+  /** The villager of the stage is freed, and the hero is home. */
+  async function complete(page: Page): Promise<void> {
     await page.evaluate(() =>
       (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').completeLevel(),
     );
     await arrive(page, 'hub');
-    expect(await money(page)).toEqual([10, 1]);
   }
 
   /** Hit the boss of the stage, or his shadow. Without `damage`, he falls. */
@@ -313,6 +318,16 @@ test.describe('the village', () => {
     return said;
   }
 
+  /** Wait until the message at the top says this. */
+  const told = (page: Page, news: string) =>
+    page.waitForFunction(
+      (news) =>
+        (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+          .getScene('Hud')
+          .toast.text.includes(news),
+      news,
+    );
+
   /** What the gambler says by himself. */
   const remark = (page: Page) =>
     page.evaluate(
@@ -340,8 +355,30 @@ test.describe('the village', () => {
     await enter(page, 'ghat');
     await strike(page);
     await enter(page, 'hub');
-    expect(await talk(page, 'gambler', 'Digit2')).toContain('As promised');
+    // He pays before the hero answers, and 3 is no answer.
+    expect(await talk(page, 'gambler', 'Digit3')).toContain('As promised');
     expect(await money(page)).toEqual([20, 1]);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('the gambler pays a gem for the next stage, if it is cleared on the first try', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await beatFirstSon(page);
+    await talk(page, 'gambler', 'Digit2');
+    expect(await money(page)).toEqual([0, 1]);
+    await enter(page, 'grove');
+    await complete(page);
+    await told(page, gambler.owesGem);
+
+    // He pays, and takes the coins again, for the stage after that.
+    expect(await talk(page, 'gambler', 'Digit2')).toContain('a deal is a deal');
+    expect(await money(page)).toEqual([0, 2]);
+    await enter(page, 'thicket');
+    await page.keyboard.press('KeyR');
+    await arrive(page, 'thicket');
+    await told(page, gambler.keeps(10));
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
@@ -360,13 +397,7 @@ test.describe('the village', () => {
       });
     expect(await dash()).toBe(0);
     await beatFirstSon(page);
-    await page.waitForFunction(
-      (news) =>
-        (window as { __DECODIFY__?: any }).__DECODIFY__.scene
-          .getScene('Hud')
-          .toast.text.includes(news),
-      STORY.skills.dash.learned,
-    );
+    await told(page, STORY.skills.dash.learned);
     expect(await dash()).toBe(1500);
 
     await page.evaluate((x) => {
@@ -403,13 +434,7 @@ test.describe('the village', () => {
     );
     await arrive(page, 'hub');
     await expect.poll(() => remark(page)).toBe(gambler.doubt);
-    await page.waitForFunction(
-      (news) =>
-        (window as { __DECODIFY__?: any }).__DECODIFY__.scene
-          .getScene('Hud')
-          .toast.text.includes(news),
-      gambler.keeps(10),
-    );
+    await told(page, gambler.keeps(10));
     await talk(page, 'gemKeeper', 'Digit2');
     expect(await money(page)).toEqual([0, 1]);
     expect(errors, errors.join('\n')).toEqual([]);

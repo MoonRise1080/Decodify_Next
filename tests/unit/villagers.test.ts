@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { HUB } from '@/config/hub';
-import { WAGER, type LevelId } from '@/config/run';
+import { LEVEL_ORDER, WAGER, type LevelId } from '@/config/run';
 import { STORY } from '@/content/story';
 import { RunState } from '@/systems/RunState';
 import { VILLAGERS } from '@/systems/Villagers';
 
 const { gambler, gemKeeper } = VILLAGERS;
 const lines = STORY.people.gambler;
+/** What he adds to an offer while the Pale Grove is still ahead. */
+const dareGrove = ` ${lines.dare.replace('{stage}', 'the Pale Grove')}`;
 const { beforeShops, afterShops } = HUB.people;
 
 /** A run in which these levels are cleared, with some coins, back in the village. */
@@ -108,6 +110,111 @@ describe('a bet with the gambler', () => {
   });
 });
 
+describe('a bet on the next stage', () => {
+  /** The first son is beaten, and all the coins are on the Pale Grove. */
+  function runWithDare(): RunState {
+    const run = runAfter(['ghat']);
+    gambler.talk(run).answers[1]!.act!();
+    return run;
+  }
+
+  it('gives the coins back and a gem for clearing it on the first try', () => {
+    const run = runWithDare();
+    expect([run.coins, run.bet]).toMatchObject([0, { coins: 40, stage: 'grove' }]);
+    expect(gambler.talk(run)).toEqual({
+      says: lines.waitingForStage.replace('{stage}', 'the Pale Grove'),
+      facts: ['40 coins + 1 gem for the Pale Grove, on the first try'],
+      answers: [],
+    });
+
+    expect(run.enterLevel('grove')).toBe(0);
+    run.clearLevel('grove');
+    expect(run.enterLevel('hub')).toBe(0);
+    expect([run.coins, run.gems]).toEqual([0, 0]); // he pays when the hero comes to him
+    const { deed, says } = gambler.talk(run);
+    expect(deed).toBe('He pays you 40 coins and a gem.');
+    expect(says).toBe(`${lines.paidGem}${dareGrove.replace('Pale Grove', 'Black Thicket')}`);
+    gambler.talk(run);
+    expect([run.coins, run.gems, run.bet]).toEqual([40, 1, null]);
+  });
+
+  it('keeps what is won through a death', () => {
+    const run = runWithDare();
+    run.enterLevel('grove');
+    run.clearLevel('grove');
+    run.enterLevel('hub');
+    run.enterLevel('thicket');
+    run.die();
+    expect(run.enterLevel('hub')).toBe(0);
+    gambler.talk(run);
+    expect([run.coins, run.gems]).toEqual([40, 1]);
+  });
+
+  it('is lost by dying, leaving or starting over there', () => {
+    const ways: [string, (run: RunState) => void][] = [
+      ['hub', (run) => run.die()],
+      ['hub', (run) => run.abandonLevel()],
+      ['grove', (run) => run.abandonLevel()],
+    ];
+    for (const [next, end] of ways) {
+      const run = runWithDare();
+      run.enterLevel('grove');
+      end(run);
+      expect(run.enterLevel(next)).toBe(40);
+      expect([run.bet, run.coins, run.betLost]).toEqual([null, 0, true]);
+      run.clearLevel('grove');
+      expect(run.collectBet()).toBeNull();
+    }
+  });
+
+  it('is not touched by what he does in other stages, nor won there', () => {
+    const run = runWithDare();
+    run.enterLevel('ghat');
+    run.faceShadow();
+    expect(run.beatShadow('ghat')).toBe(0);
+    expect(run.enterLevel('hub')).toBe(0);
+    run.enterLevel('ghat');
+    run.die();
+    expect(run.enterLevel('hub')).toBe(0);
+    expect(run.collectBet()).toBeNull();
+    run.enterLevel('grove');
+    run.clearLevel('grove');
+    expect(run.collectBet()).toMatchObject({ coins: 40, stage: 'grove', times: 1 });
+  });
+
+  it('is offered for a stage he has never been in, and not for the Keep', () => {
+    const run = new RunState();
+    expect(run.dare).toBeUndefined();
+    run.enterLevel('ghat');
+    expect(run.dare).toBeUndefined();
+    run.clearLevel('ghat');
+    expect(run.dare).toBe('grove');
+
+    run.enterLevel('grove');
+    run.enterLevel('hub');
+    expect(run.dare).toBeUndefined();
+    run.coins = 40;
+    expect(run.placeBet('grove')).toBe(false);
+    expect(gambler.talk(run).says).toBe(lines.offer.replace('{n}', 'two'));
+    expect(gambler.talk(run).answers).toHaveLength(1);
+
+    run.clearLevel('grove');
+    expect(run.dare).toBe('thicket');
+    run.clearLevel('thicket');
+    expect(run.dare).toBeUndefined();
+    run.reset();
+    run.clearLevel('ghat');
+    expect(run.dare).toBe('grove');
+  });
+
+  it('is on the stage after the last one beaten for who starts later by Level Select', () => {
+    const run = new RunState();
+    run.enterLevel('grove');
+    run.clearLevel('grove');
+    expect(run.dare).toBe('thicket');
+  });
+});
+
 describe('the gambler', () => {
   it('waits before the shops until the hero has faced a boss, then after them', () => {
     const run = new RunState();
@@ -129,17 +236,27 @@ describe('the gambler', () => {
     expect(gambler.remark(run)).toBeUndefined();
     const { deed, says, facts, answers } = gambler.talk(run);
     expect(deed).toBeUndefined();
-    expect(says).toBe(lines.offer.replace('{n}', 'two'));
-    expect(facts).toEqual(['2 x 40 = 80 coins for the youngest', lines.rule]);
-    expect(answers[0]!.text).toBe('Bet all your 40 coins');
+    expect(says).toBe(lines.offer.replace('{n}', 'two') + dareGrove);
+    expect(facts).toEqual([
+      '2 x 40 = 80 coins for the youngest',
+      '40 coins + 1 gem for the Pale Grove, on the first try',
+      lines.rule,
+    ]);
+    expect(answers.map(({ text }) => text)).toEqual([
+      'Bet all your 40 coins on a shadow',
+      'Bet all your 40 coins on the Pale Grove',
+    ]);
     answers[0]!.act!();
     expect(gambler.talk(run)).toMatchObject({ says: lines.waiting, answers: [] });
   });
 
   it('takes no bet from a hero without coins', () => {
     const { facts, answers } = gambler.talk(runAfter(['ghat'], 0));
-    expect(facts[0]).toBe('2 x your coins for the youngest');
-    expect(answers[0]!.act).toBeUndefined();
+    expect(facts.slice(0, 2)).toEqual([
+      '2 x your coins for the youngest',
+      'Your coins + 1 gem for the Pale Grove, on the first try',
+    ]);
+    expect(answers).toEqual([{ text: 'You have no coins to bet' }]);
   });
 
   it('is surprised by the first bet he loses, and used to it later', () => {
@@ -151,13 +268,15 @@ describe('the gambler', () => {
     };
     win();
     const first = gambler.talk(run);
-    expect(first.says).toBe(lines.paid.replace('{N}', 'Two'));
+    expect(first.says).toBe(lines.paid.replace('{N}', 'Two') + dareGrove);
     expect(first.deed).toBe('He pays you 80 coins.');
     first.answers[0]!.act!();
     win();
     const second = gambler.talk(run);
     expect(second.deed).toBe('He pays you 160 coins.');
-    expect(second.says).toBe(lines.again.replace('{rates}', 'two times for the youngest'));
+    expect(second.says).toBe(
+      lines.again.replace('{rates}', 'two times for the youngest') + dareGrove,
+    );
   });
 
   it('mocks a lost bet once, and then knows the hero', () => {
@@ -168,7 +287,7 @@ describe('the gambler', () => {
     expect(gambler.remark(run)).toBeUndefined();
     run.coins = 1;
     expect(gambler.talk(run).says).toMatch(/^Yo warrior/);
-    expect(gambler.talk(run).answers[0]!.text).toBe('Bet all your 1 coin');
+    expect(gambler.talk(run).answers[0]!.text).toBe('Bet all your 1 coin on a shadow');
   });
 
   it('names what he pays for every son that is beaten', () => {
@@ -201,8 +320,9 @@ describe('the gambler', () => {
     for (const line of heard) expect(line).not.toMatch(/[{}]|undefined/);
   });
 
-  it('knows a name for every shadow he takes bets on', () => {
+  it('knows a name for every shadow and every stage he takes bets on', () => {
     expect(Object.keys(lines.sons)).toEqual(Object.keys(WAGER));
+    expect(Object.keys(lines.stages)).toEqual(LEVEL_ORDER.slice(1, -1));
   });
 });
 
