@@ -13,7 +13,9 @@ import { bossLine } from '@/systems/BossLines';
  * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
  * his sons and strikes from the dark first, that a bat pauses after its swoop, or
  * is gone in the Thicket, that a restart gives up what was picked up, that the gambler
- * pays a bet and keeps a lost one, that gems are safe with their keeper, and that nobody gets through spikes heart by heart — all without a runtime error.
+ * pays a bet and keeps a lost one, that gems are safe with their keeper, that a villager
+ * teaches a skill and improves it for a gem, that the hero cannot dash through an enemy or
+ * spikes, and that nobody gets through spikes heart by heart — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -340,6 +342,51 @@ test.describe('the village', () => {
     await enter(page, 'hub');
     expect(await talk(page, 'gambler', 'Digit2')).toContain('As promised');
     expect(await money(page)).toEqual([20, 1]);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('Bhola teaches the dash, and a gem shortens the wait for the next one', async ({ page }) => {
+    const errors = collectErrors(page);
+    /** Down. Returns how long he has to wait then, ms, or 0 if he does not dash. */
+    const dash = () =>
+      page.evaluate(async () => {
+        const { player } = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+        for (const type of ['keydown', 'keyup']) {
+          window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowDown', cancelable: true }));
+        }
+        const { scene } = player;
+        await new Promise((next) => scene.events.once('postupdate', next));
+        return player.dashing ? Math.round(player.dashReadyAt - scene.time.now) : 0;
+      });
+    expect(await dash()).toBe(0);
+    await beatFirstSon(page);
+    await page.waitForFunction(
+      (news) =>
+        (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+          .getScene('Hud')
+          .toast.text.includes(news),
+      STORY.skills.dash.learned,
+    );
+    expect(await dash()).toBe(1500);
+
+    await page.evaluate((x) => {
+      const { player } = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      player.body.reset(x, player.y);
+    }, HUB.shops.speed.x);
+    await page.waitForTimeout(100);
+    await page.keyboard.press('KeyF');
+    await expect.poll(() => activeScenes(page)).toContain('Shop');
+    await page.keyboard.press('Digit2');
+    await page.waitForTimeout(100);
+    await page.keyboard.press('KeyF');
+    await expect.poll(() => activeScenes(page)).not.toContain('Shop');
+    expect(await money(page)).toEqual([10, 0]);
+
+    await page.waitForFunction(
+      () =>
+        !(window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').player.dashReadyAt,
+    );
+    expect(await dash()).toBe(1200);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
@@ -679,6 +726,48 @@ test.describe('bosses, bats and spikes', () => {
     expect(fight.strikes, 'one after the second son, three at the end').toBe(4);
     expect(fight.hurt).toBeGreaterThan(0);
     expect(fight.lit).toBe(true);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('a dash ends at an enemy or at spikes, and costs a heart', async ({ page }) => {
+    const errors = collectErrors(page);
+    await enterLevel(page, 'grove'); // so he knows what Bhola teaches
+    const dashes = await page.evaluate(() => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      const { player, groups } = scene;
+      // Frame by frame, because on a slow computer a single frame can outlast the dash.
+      game.loop.sleep();
+      let now = game.loop.time;
+      const play = (frames: number) => {
+        for (let i = 0; i < frames; i++) game.headlessStep((now += 1000 / 60), 1000 / 60);
+      };
+      return ['enemies', 'hazards'].map((what) => {
+        const [target] = groups[what].getChildren();
+        for (const enemy of [...groups.enemies.getChildren()]) {
+          if (enemy !== target) enemy.destroy();
+        }
+        play(200); // he stands, and a hit is long over
+        const from = player.x;
+        target.tick = () => {}; // it stands still before him
+        target.body.reset(from + 80, player.body.bottom - (target.body.bottom - target.y) - 1);
+
+        let lost = 0;
+        let farthest = from;
+        scene.damagePlayer = (hearts: number) => (lost += hearts);
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown' }));
+        for (let i = 0; i < 40; i++) {
+          play(1);
+          farthest = Math.max(farthest, player.x);
+        }
+        return { lost, through: farthest >= target.x, dashed: farthest - from, x: player.x - from };
+      });
+    });
+    for (const { lost, through, dashed, x } of dashes) {
+      expect({ lost, through }).toEqual({ lost: 1, through: false });
+      expect(dashed).toBeGreaterThan(30);
+      expect(x, 'thrown back').toBeLessThan(dashed);
+    }
     expect(errors, errors.join('\n')).toEqual([]);
   });
 

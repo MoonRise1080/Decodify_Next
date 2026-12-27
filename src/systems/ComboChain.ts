@@ -67,6 +67,9 @@ interface ActiveAnimation {
  * Phaser-free and unit-tested.
  */
 export class ComboChain {
+  /** Attacks play this many times as fast. The windows stay: they count from the key press. */
+  rate = 1;
+
   private inputStep = -1;
   private inputStepStartedAt = 0;
   private activeAnim: ActiveAnimation | null = null;
@@ -254,7 +257,7 @@ export class ComboChain {
     return Math.max(0, this.inputStepStartedAt + step.windowEndMs - time);
   }
 
-  /** Cancel immediately (hit taken, dodge, death, or chain finished). */
+  /** Cancel immediately (hit taken, dash, death, or chain finished). */
   cancel(): void {
     this.inputStep = -1;
     this.activeAnim = null;
@@ -288,9 +291,9 @@ export class ComboChain {
     if (!step) return;
     this.activeAnim = {
       step: stepIndex,
-      hitsAt: time + step.hitMs,
+      hitsAt: time + step.hitMs / this.rate,
       landed: false,
-      endsAt: time + step.animationMs,
+      endsAt: time + step.animationMs / this.rate,
     };
   }
 }

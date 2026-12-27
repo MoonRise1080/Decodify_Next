@@ -35,9 +35,25 @@ export const STORY = {
   },
 
   shops: {
-    speed: { title: 'Bhola’s Swift Stall', blurb: 'Speed, dodge and daggers.' },
+    speed: { title: 'Bhola’s Swift Stall', blurb: 'Speed, dash and daggers.' },
     damage: { title: 'Kamini’s Forge', blurb: 'Damage, swords and spears.' },
     health: { title: 'Dadu’s Hut', blurb: 'Health, healing and the bow.' },
+  },
+
+  /** What the three teach the hero, and improve for gems. `learned` is told after the rescue. */
+  skills: {
+    dash: {
+      name: 'Dash',
+      learned: 'Bhola taught you to dash: ↓ or SHIFT.',
+    },
+    attackSpeed: {
+      name: 'Attack speed',
+      learned: 'Kamini taught you to swing faster.',
+    },
+    invulnerability: {
+      name: 'Invulnerability',
+      learned: 'Dadu taught you to endure: enemies cannot hurt you for longer after a hit.',
+    },
   },
 
   /** Who lives in the village. Who says what, and when: systems/Villagers.ts. */

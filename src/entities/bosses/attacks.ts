@@ -10,7 +10,7 @@ export const GLOW_DEPTH = DEPTH.effects + 6;
 
 /**
  * A ghost rises `start` px from the middle of the boss, harmless for `riseMs`, and then runs
- * just slower than the hero (265 px/s): he can jump it, dodge through it, or run if he has room.
+ * just slower than the hero (265 px/s): he can jump it, or run if he has room.
  */
 export const WAVE = {
   start: 50,
@@ -21,7 +21,7 @@ export const WAVE = {
   height: CREATURES.spirit.body.h,
 };
 
-/** Hurt the hero if he is inside `area` (world px). He can still dodge or be invulnerable. */
+/** Hurt the hero if he is inside `area` (world px), unless he is still invulnerable. */
 export function hurtHeroIn(
   game: GameScene,
   area: Phaser.Geom.Rectangle,
@@ -38,7 +38,7 @@ export function hurtHeroIn(
 
 /**
  * A shockwave: a spirit of the curse racing along the ground of the arena.
- * Jump over it, or dodge through it.
+ * Jump over it.
  */
 export class Shockwave extends Phaser.GameObjects.Sprite {
   private age = 0;

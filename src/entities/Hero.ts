@@ -1,31 +1,30 @@
 import Phaser from 'phaser';
-import { TUNING } from '@/config/physics';
+import { DASH, TUNING } from '@/config/physics';
 import { comboAnimKey } from '@/core/animations';
 import { Player } from '@/entities/Player';
 import { playSfx } from '@/core/audio';
 import { input } from '@/systems/InputManager';
 import { ComboChain } from '@/systems/ComboChain';
+import { run } from '@/systems/RunState';
 import { approach } from '@/utils/math';
 import type { ComboStep, PlayerSpec } from '@/content/player';
 import type { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
-/** Dash-dodge: Shift or K. Short burst with i-frames, then a cooldown. */
-const DODGE = { speed: 560, durationMs: 170, invulnMs: 320, cooldownMs: 650 };
-
-/** Move speed and jump power are reduced to 75% while a combo window is open. */
+/** Move speed and jump power are reduced to 75% while a combo window is open during a swing. */
 const COMBO_WINDOW_SCALE = 0.75;
 
 /**
- * The fire knight: the Player controller plus a timing-based attack chain.
+ * The fire knight: the Player controller plus a timing-based attack chain, and the skills that
+ * the villagers teach him (`run.skill`): a dash, faster attacks, longer invulnerability after a hit.
  *
  *   Space             quick attack → A window 0.2–0.5 s after Space
  *   Space → A         combo 1      → S window 0.5–0.9 s after A
  *   Space → A → S     combo 2      → D window 0.9–1.5 s after S
  *   Space → A → S → D combo 3      → chain ends
  *
- * Every attack plays its animation at its configured frame rate. Each step's
- * hit lands once, on its impact frame. Combo windows are fixed
+ * Every attack plays its animation at its configured frame rate, times his attack
+ * speed. Each step's hit lands once, on its impact frame. Combo windows are fixed
  * timelines measured from the key press that started the step, whether the
  * animation has finished or not; pressing the next key inside its window queues
  * that attack behind the currently playing animation, so queued attacks play in
@@ -42,12 +41,15 @@ const COMBO_WINDOW_SCALE = 0.75;
  * and 75% jump power (the attack animation keeps playing while moving).
  * Outside a window, a new arrow or jump press cancels the attack and the chain
  * so the hero can move; a hit that has not landed yet is lost.
+ *
+ * The dash (Down, Shift or K) breaks the chain, too. It protects him from nothing,
+ * and a hit ends it: he cannot get through an enemy or spikes.
  */
 export class Hero extends Player {
   private readonly comboChain: ComboChain;
-  private dodgeQueued = false;
-  private dodgeUntil = 0;
-  private dodgeReadyAt = 0;
+  private dashUntil = 0;
+  /** When he can dash again. 0 once he can. */
+  private dashReadyAt = 0;
   private nextGhostAt = 0;
 
   /** Who the latest attack of this combo hit. */
@@ -67,13 +69,10 @@ export class Hero extends Player {
         windowEndMs: step.windowEndMs,
       })),
     );
-    const queueDodge = () => (this.dodgeQueued = true);
-    scene.input.keyboard?.on('keydown-SHIFT', queueDodge);
-    scene.input.keyboard?.on('keydown-K', queueDodge);
   }
 
-  get dodging(): boolean {
-    return this.scene.time.now < this.dodgeUntil;
+  get dashing(): boolean {
+    return this.scene.time.now < this.dashUntil;
   }
 
   /** True while an attack animation is still playing. */
@@ -100,11 +99,20 @@ export class Hero extends Player {
   }
 
   protected override get moveSpeed(): number {
-    return TUNING.maxRun * (this.comboChain.inWindow ? COMBO_WINDOW_SCALE : 1);
+    return TUNING.maxRun * this.comboScale;
   }
 
   protected override get jumpSpeed(): number {
-    return TUNING.jumpVelocity * (this.comboChain.inWindow ? COMBO_WINDOW_SCALE : 1);
+    return TUNING.jumpVelocity * this.comboScale;
+  }
+
+  /** A faster swing can end long before the window closes, and then nothing holds him back. */
+  private get comboScale(): number {
+    return this.attacking && this.comboChain.inWindow ? COMBO_WINDOW_SCALE : 1;
+  }
+
+  protected override get invulnMs(): number {
+    return run.skill('invulnerability') ?? super.invulnMs;
   }
 
   override update(time: number, delta: number): void {
@@ -112,7 +120,7 @@ export class Hero extends Player {
     this.updateMoveCancel();
     this.updateCombo(time);
 
-    if (this.updateDodge(time)) return;
+    if (this.updateDash(time)) return;
 
     if (!this.attacking) {
       const wasGrounded = this.body.blocked.down;
@@ -137,47 +145,55 @@ export class Hero extends Player {
     input.consumeJump();
     const decel = this.body.blocked.down ? TUNING.runDecel : TUNING.airAccel;
     this.body.setVelocityX(approach(this.body.velocity.x, 0, decel * dt));
-    this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
+    this.blink(time);
   }
 
   /**
-   * Taking a hit breaks any combo chain and cancels the current attack. The
+   * Taking a hit breaks any combo chain, and cancels the current attack or the dash. The
    * scene applies the HP damage right after this returns true.
    */
-  override hurt(fromX: number, time: number): boolean {
-    const hit = super.hurt(fromX, time);
-    if (hit) this.endCombo();
+  override hurt(fromX: number, time: number, hazard = false): boolean {
+    const hit = super.hurt(fromX, time, hazard);
+    if (hit) this.stopActing();
     return hit;
   }
 
   override kill(): void {
-    this.endCombo();
+    this.stopActing();
     super.kill();
   }
 
-  /* ------------------------------------------------------------ dodge */
+  private stopActing(): void {
+    this.endCombo();
+    this.dashUntil = 0;
+    this.body.setAllowGravity(true);
+  }
+
+  /* ------------------------------------------------------------- dash */
 
   /** Returns true while the dash owns the hero this frame. */
-  private updateDodge(time: number): boolean {
-    if (this.dodgeQueued) {
-      this.dodgeQueued = false;
-      if (time >= this.dodgeReadyAt && !this.isStunned(time)) {
-        this.endCombo();
-        this.dodgeUntil = time + DODGE.durationMs;
-        this.dodgeReadyAt = time + DODGE.cooldownMs;
-        this.invulnUntil = Math.max(this.invulnUntil, time + DODGE.invulnMs);
-        this.body.setAllowGravity(false);
-        this.body.setVelocity(this.direction * DODGE.speed, 0);
-        this.play('player-run', true);
-      }
+  private updateDash(time: number): boolean {
+    const direction = this.dashPressed();
+    if (this.dashReadyAt && time >= this.dashReadyAt) {
+      this.dashReadyAt = 0;
+      this.glow();
     }
-    if (time < this.dodgeUntil) {
-      this.body.setVelocityX(this.direction * DODGE.speed);
+    const waitMs = run.skill('dash');
+    if (direction && waitMs && !this.dashReadyAt && !this.isStunned(time)) {
+      this.endCombo();
+      this.dashUntil = time + DASH.durationMs;
+      this.dashReadyAt = time + waitMs;
+      this.face(direction);
+      this.body.setAllowGravity(false);
+      this.body.setMaxVelocity(DASH.speed, TUNING.maxFall); // it is lower in a combo window
+      this.body.setVelocityY(0);
+      this.play('player-run', true);
+    }
+    if (time < this.dashUntil) {
+      this.body.setVelocityX(this.direction * DASH.speed);
       if (time >= this.nextGhostAt) {
         this.nextGhostAt = time + 35;
-        const ghost = this.scene.add
-          .image(this.x, this.y, this.texture.key, this.frame.name)
-          .setFlipX(this.flipX)
+        const ghost = this.copy()
           .setDepth(this.depth - 1)
           .setTint(0xff9a5a)
           .setAlpha(0.5);
@@ -197,6 +213,34 @@ export class Hero extends Player {
     return false;
   }
 
+  /** The way he is told to dash, or 0: towards the arrow that is held, or else the way he faces. */
+  private dashPressed(): number {
+    if (!input.consumeDash()) return 0;
+    return (input.right ? 1 : 0) - (input.left ? 1 : 0) || this.direction;
+  }
+
+  /** He lights up for a moment: he can dash again. */
+  private glow(): void {
+    const light = this.copy()
+      .setDepth(this.depth + 1)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.scene.tweens.add({
+      targets: light,
+      alpha: 0,
+      duration: 260,
+      onUpdate: () =>
+        light.setPosition(this.x, this.y).setFrame(this.frame.name).setFlipX(this.flipX),
+      onComplete: () => light.destroy(),
+    });
+  }
+
+  /** A picture of him as he is right now. */
+  private copy(): Phaser.GameObjects.Image {
+    return this.scene.add
+      .image(this.x, this.y, this.texture.key, this.frame.name)
+      .setFlipX(this.flipX);
+  }
+
   /* ------------------------------------------------------------ combo */
 
   /** Runs before this frame's combo keys, so pressing an arrow and Space together attacks. */
@@ -212,6 +256,7 @@ export class Hero extends Player {
 
   private updateCombo(time: number): void {
     const keys = input.consumeCombo();
+    this.comboChain.rate = run.skill('attackSpeed') ?? 1;
     const update = this.comboChain.update(time);
 
     if (update.hitSteps.length > 0 && !this.isStunned(time)) {
@@ -222,8 +267,8 @@ export class Hero extends Player {
     }
     for (const stepIndex of update.startedSteps) this.startStep(stepIndex);
 
-    // Stunned (taking a hit) or dodging: drop presses and let any hit/end above stand.
-    if (this.isStunned(time) || this.dodging) return;
+    // Stunned (taking a hit) or dashing: drop presses and let any hit/end above stand.
+    if (this.isStunned(time) || this.dashing) return;
 
     for (const key of keys) {
       const outcome = this.comboChain.press(key, time);
@@ -238,8 +283,9 @@ export class Hero extends Player {
     if (!step) return;
 
     if (index === 0) this.lastHits.clear();
-    // Play the full swing+recover clip at its original frame rate.
-    this.play({ key: comboAnimKey(index, 'full'), frameRate: step.frameRate });
+    // Play the full swing+recover clip in step with the chain.
+    const frameRate = step.frameRate * this.comboChain.rate;
+    this.play({ key: comboAnimKey(index, 'full'), frameRate });
     playSfx(this.scene, 'sfx-attack', 0.45);
   }
 

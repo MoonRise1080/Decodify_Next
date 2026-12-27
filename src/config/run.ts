@@ -9,11 +9,36 @@ export const LEVEL_ORDER: LevelId[] = ['ghat', 'grove', 'thicket', 'keep'];
 
 export const ABILITY_MAX = 8;
 
-/** Clearing a level frees its captive, opens their shop and grants a power. */
-export const LEVEL_REWARD: Partial<Record<LevelId, { ability: AbilityId; levels: number; captive: 1 | 2 | 3 }>> = {
-  ghat: { ability: 'speed', levels: 1, captive: 1 },
-  grove: { ability: 'damage', levels: 1, captive: 2 },
-  thicket: { ability: 'health', levels: 3, captive: 3 },
+/** Clearing a level frees its captive, who opens this shop and teaches its skill. */
+export const LEVEL_REWARD: Partial<Record<LevelId, AbilityId>> = {
+  ghat: 'speed',
+  grove: 'damage',
+  thicket: 'health',
+};
+
+export type SkillId = 'dash' | 'attackSpeed' | 'invulnerability';
+
+/** The skill that each shop teaches, and improves for gems. */
+export const SHOP_SKILL: Record<AbilityId, SkillId> = {
+  speed: 'dash',
+  damage: 'attackSpeed',
+  health: 'invulnerability',
+};
+
+/**
+ * What a skill does at each level: first as it is taught, for free, then after each upgrade.
+ * `gems` are the prices of those upgrades.
+ */
+export const SKILLS: Record<SkillId, { levels: number[]; gems: number[] }> = {
+  /** He can dash once in so many ms. */
+  dash: { levels: [1500, 1200, 900, 650], gems: [1, 2, 3] },
+  /**
+   * His attacks play so many times as fast. Keep it under 1.33: from there on a quick attack lands
+   * within the 120 ms in which an enemy takes no second hit (Enemy.hit).
+   */
+  attackSpeed: { levels: [1.08, 1.16, 1.24, 1.32], gems: [2, 4, 6] },
+  /** After a hit no enemy can hurt him for so many ms. Until he learns it: TUNING.invulnMs. */
+  invulnerability: { levels: [1500, 2000, 2500, 3000], gems: [3, 6, 9] },
 };
 
 export const ABILITY_EFFECT = {
@@ -30,8 +55,6 @@ export const ABILITY_EFFECT = {
 export const SHOP_PRICE = {
   /** Coins for +1 level: coinBase * current level. */
   coinBase: 8,
-  /** Gems for +2 levels (double boost). */
-  gems: 1,
 };
 
 /** The gambler pays a bet so many times over when the shadow in this level is beaten. */

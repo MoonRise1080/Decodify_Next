@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SKILLS, type SkillId } from '@/config/run';
 import { RunState } from '@/systems/RunState';
 
 describe('RunState', () => {
@@ -14,48 +15,96 @@ describe('RunState', () => {
     expect(run.isPortalOpen('keep')).toBe(true);
   });
 
-  it('grants speed, damage, then a big health boost and opens shops', () => {
+  it('opens the shop of whoever is rescued, who teaches a skill and raises nothing', () => {
     const run = new RunState();
     expect(run.isShopOpen('speed')).toBe(false);
+    expect(run.skill('dash')).toBeUndefined();
     expect(run.clearLevel('ghat')).toBe('speed');
-    expect(run.abilities.speed).toBe(2);
     expect(run.isShopOpen('speed')).toBe(true);
-    run.clearLevel('grove');
-    expect(run.abilities.damage).toBe(2);
-    const hpBefore = run.maxHp;
-    run.clearLevel('thicket');
-    expect(run.maxHp).toBeGreaterThanOrEqual(hpBefore + 6);
-    expect(run.hp).toBe(run.maxHp);
+    expect(run.skill('dash')).toBe(1500);
+    expect(run.skill('attackSpeed')).toBeUndefined();
+    expect(run.clearLevel('ghat')).toBeUndefined();
+
+    expect(run.clearLevel('grove')).toBe('damage');
+    expect(run.skill('attackSpeed')).toBe(1.08);
+    expect(run.clearLevel('thicket')).toBe('health');
+    expect(run.skill('invulnerability')).toBe(1500);
+    expect(run.clearLevel('keep')).toBeUndefined();
+    expect(run.abilities).toEqual({ speed: 1, damage: 1, health: 1 });
   });
 
-  it('coins give +1, gems give +2', () => {
+  it('sells levels for coins', () => {
     const run = new RunState();
-    run.coins = 100;
+    run.coins = 8 + 16 + 7;
+    expect(run.buyWithCoins('health')).toBe(true);
+    expect([run.abilities.health, run.maxHp, run.hp, run.coins]).toEqual([2, 7, 7, 23]);
+    run.takeDamage(4);
+    expect(run.buyWithCoins('health')).toBe(true);
+    expect([run.maxHp, run.hp]).toEqual([9, 5]);
+    expect(run.buyWithCoins('speed')).toBe(false);
+    expect(run.abilities.speed).toBe(1);
+  });
+
+  it('sells the skills he knows for gems, each level at its price', () => {
+    const run = new RunState();
+    run.gems = 99;
+    expect(run.buyWithGems('dash')).toBe(false); // nobody has taught him
+    for (const level of ['ghat', 'grove', 'thicket'] as const) run.clearLevel(level);
+    run.gems = 0;
+    expect(run.buyWithGems('dash')).toBe(false);
+
+    for (const [skill, prices] of [
+      ['dash', [1, 2, 3]],
+      ['attackSpeed', [2, 4, 6]],
+      ['invulnerability', [3, 6, 9]],
+    ] as [SkillId, number[]][]) {
+      const { levels } = SKILLS[skill];
+      expect(levels).toHaveLength(prices.length + 1);
+      prices.forEach((price, i) => {
+        run.gems = price - 1;
+        expect(run.buyWithGems(skill)).toBe(false);
+        expect(run.skill(skill)).toBe(levels[i]);
+        run.gems = price + 1;
+        expect(run.buyWithGems(skill)).toBe(true);
+        expect([run.skill(skill), run.gems]).toEqual([levels[i + 1], 1]);
+      });
+      run.gems = 99;
+      expect(run.gemPrice(skill)).toBeUndefined();
+      expect(run.buyWithGems(skill)).toBe(false);
+      expect(run.gems).toBe(99);
+    }
+  });
+
+  it('teaches whoever starts at a later stage what the stages before it teach', () => {
+    const run = new RunState();
+    run.enterLevel('hub');
+    run.enterLevel('ghat');
+    expect(run.skills).toEqual({ dash: 0, attackSpeed: 0, invulnerability: 0 });
+    run.enterLevel('thicket');
+    expect(run.skills).toEqual({ dash: 1, attackSpeed: 1, invulnerability: 0 });
+
+    // His upgrades stay, wherever he goes and whoever he rescues.
     run.gems = 1;
-    expect(run.buyWithCoins('speed')).toBe(true);
-    expect(run.abilities.speed).toBe(2);
-    expect(run.buyWithGems('damage')).toBe(true);
-    expect(run.abilities.damage).toBe(3);
-    expect(run.buyWithGems('damage')).toBe(false);
-  });
-
-  it('refuses purchases it cannot afford', () => {
-    const run = new RunState();
-    expect(run.buyWithCoins('health')).toBe(false);
-    expect(run.abilities.health).toBe(1);
+    run.buyWithGems('dash');
+    run.enterLevel('keep');
+    run.clearLevel('ghat');
+    expect(run.skills).toEqual({ dash: 2, attackSpeed: 1, invulnerability: 1 });
   });
 
   it('death costs gems and 90% of coins but keeps powers, portals and shops', () => {
     const run = new RunState();
-    run.coins = 95;
-    run.gems = 3;
     run.clearLevel('ghat');
     run.clearLevel('grove');
+    run.coins = 95 + 8;
+    run.gems = 3 + 1;
+    run.buyWithCoins('speed');
+    run.buyWithGems('dash');
     const result = run.die();
     expect(result).toEqual({ kept: 9, lost: 86 });
     expect(run.coins).toBe(9);
     expect(run.gems).toBe(0);
-    expect(run.abilities).toEqual({ speed: 2, damage: 2, health: 1 });
+    expect(run.abilities).toEqual({ speed: 2, damage: 1, health: 1 });
+    expect(run.skills).toEqual({ dash: 2, attackSpeed: 1, invulnerability: 0 });
     expect(run.isPortalOpen('thicket')).toBe(true);
     expect(run.isShopOpen('speed')).toBe(true);
     expect(run.isShopOpen('damage')).toBe(true);
@@ -64,6 +113,7 @@ describe('RunState', () => {
     // Only a fresh game wipes them.
     run.reset();
     expect(run.abilities).toEqual({ speed: 1, damage: 1, health: 1 });
+    expect(run.skills).toEqual({ dash: 0, attackSpeed: 0, invulnerability: 0 });
     expect(run.isPortalOpen('grove')).toBe(false);
   });
 
@@ -155,6 +205,10 @@ describe('RunState', () => {
     run.toggleJudgeMode();
     expect(run.isPortalOpen('keep')).toBe(true);
     expect(run.isShopOpen('health')).toBe(true);
+    // Every shop can sell its skill, also in a new run.
+    run.reset();
+    run.enterLevel('hub');
+    expect(run.skills).toEqual({ dash: 1, attackSpeed: 1, invulnerability: 1 });
     expect(run.takeDamage(99)).toBe(false);
     expect(run.hp).toBe(run.maxHp);
     run.die();

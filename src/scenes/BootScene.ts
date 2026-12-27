@@ -168,7 +168,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        '← → move   W/↑ jump   SPACE attack, A·S·D combo   SHIFT dodge   F enter   M mute',
+        '← → move   W/↑ jump   SPACE attack, A·S·D combo   ↓ dash, once learned   F enter   M mute',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',

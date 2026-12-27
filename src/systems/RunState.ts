@@ -5,13 +5,17 @@ import {
   LEVEL_ORDER,
   LEVEL_REWARD,
   SHOP_PRICE,
+  SHOP_SKILL,
+  SKILLS,
   WAGER,
   type AbilityId,
   type LevelId,
+  type SkillId,
 } from '@/config/run';
 import type { BossId } from '@/content/bosses';
 
 export type Abilities = Record<AbilityId, number>;
+export type Skills = Record<SkillId, number>;
 
 /** All the coins the hero had, bet with the gambler on beating the shadow of a son. */
 export interface Bet {
@@ -27,7 +31,7 @@ export interface Bet {
 /**
  * One roguelike run. Phaser-free so it is unit-tested.
  *
- * Death costs money only: gems are lost and 10% of coins remain. Abilities,
+ * Death costs money only: gems are lost and 10% of coins remain. Abilities, skills,
  * cleared levels, open portals and shops stay until a fresh game (`reset`), and so
  * does what the villagers hold for him.
  */
@@ -36,6 +40,8 @@ export class RunState {
   gems = 0;
   hp = 0;
   abilities: Abilities = { speed: 1, damage: 1, health: 1 };
+  /** Levels of his skills: 0 as long as nobody has taught him. */
+  skills: Skills = { dash: 0, attackSpeed: 0, invulnerability: 0 };
   cleared = new Set<LevelId>();
   deaths = 0;
   /** How many of those deaths each boss caused: every death from the start of his fight to its end. */
@@ -75,6 +81,11 @@ export class RunState {
     return 1 + ABILITY_EFFECT.speedPerLevel * (this.abilities.speed - 1);
   }
 
+  /** What a skill does at his level (see SKILLS), or undefined as long as nobody has taught him. */
+  skill(skill: SkillId): number | undefined {
+    return SKILLS[skill].levels[this.skills[skill] - 1];
+  }
+
   /** Portal I is always open; each later portal opens when the previous level is cleared. */
   isPortalOpen(level: string): boolean {
     const index = LEVEL_ORDER.indexOf(level as LevelId);
@@ -86,19 +97,21 @@ export class RunState {
   /** A shop opens once its captive is freed (its level cleared). */
   isShopOpen(ability: AbilityId): boolean {
     if (this.allOpen) return true;
-    return Object.entries(LEVEL_REWARD).some(
-      ([level, reward]) => reward?.ability === ability && this.cleared.has(level as LevelId),
-    );
+    return LEVEL_ORDER.some((level) => LEVEL_REWARD[level] === ability && this.cleared.has(level));
   }
 
   /**
    * Remember the money he brings into a stage. Not in the village: he shops there, and would get
    * the price back while keeping the upgrade.
    *
+   * Who starts at a later stage by Level Select knows what the villagers of those before it teach.
+   *
    * A bet is lost here, too: when he is back in the village without having beaten a shadow, or
    * anywhere once he ran from one. Returns the coins that cost him.
    */
   enterLevel(level: string): number {
+    const before = this.allOpen ? LEVEL_ORDER.length : LEVEL_ORDER.indexOf(level as LevelId);
+    for (const earlier of LEVEL_ORDER.slice(0, Math.max(0, before))) this.learnFrom(earlier);
     const home = level === 'hub';
     this.purse = home ? null : { coins: this.coins, gems: this.gems };
     const { bet } = this;
@@ -120,15 +133,12 @@ export class RunState {
     if (this.purse) ({ coins: this.coins, gems: this.gems } = this.purse);
   }
 
-  /** Boss beaten, captive freed. Returns the granted ability (if any). */
+  /** Boss beaten, captive freed: his shop opens, and he teaches its skill. Returns the shop, if any. */
   clearLevel(level: LevelId): AbilityId | undefined {
     if (this.cleared.has(level)) return undefined;
     this.cleared.add(level);
-    const reward = LEVEL_REWARD[level];
-    if (!reward) return undefined;
-    this.raise(reward.ability, reward.levels);
-    if (reward.ability === 'health') this.hp = this.maxHp;
-    return reward.ability;
+    this.learnFrom(level);
+    return LEVEL_REWARD[level];
   }
 
   coinPrice(ability: AbilityId): number {
@@ -139,20 +149,27 @@ export class RunState {
     return this.abilities[ability] < ABILITY_MAX;
   }
 
-  /** Normal boost: +1 level for coins. */
+  /** +1 level of an ability for coins. */
   buyWithCoins(ability: AbilityId): boolean {
     const price = this.coinPrice(ability);
     if (!this.canUpgrade(ability) || this.coins < price) return false;
     this.coins -= price;
-    this.raise(ability, 1);
+    this.abilities[ability] += 1;
+    if (ability === 'health') this.heal(ABILITY_EFFECT.hpPerLevel);
     return true;
   }
 
-  /** Double boost: +2 levels for gems. */
-  buyWithGems(ability: AbilityId): boolean {
-    if (!this.canUpgrade(ability) || this.gems < SHOP_PRICE.gems) return false;
-    this.gems -= SHOP_PRICE.gems;
-    this.raise(ability, 2);
+  /** Gems for the next level of a skill. Undefined if there is none, or nobody has taught him. */
+  gemPrice(skill: SkillId): number | undefined {
+    return SKILLS[skill].gems[this.skills[skill] - 1];
+  }
+
+  /** +1 level of a skill for gems. */
+  buyWithGems(skill: SkillId): boolean {
+    const price = this.gemPrice(skill);
+    if (price === undefined || this.gems < price) return false;
+    this.gems -= price;
+    this.skills[skill] += 1;
     return true;
   }
 
@@ -249,6 +266,7 @@ export class RunState {
     this.betLost = false;
     this.storedGems = 0;
     this.abilities = { speed: 1, damage: 1, health: 1 };
+    this.skills = { dash: 0, attackSpeed: 0, invulnerability: 0 };
     this.cleared.clear();
     this.hp = this.maxHp;
   }
@@ -260,10 +278,10 @@ export class RunState {
     this.hp = this.maxHp;
   }
 
-  private raise(ability: AbilityId, levels: number): void {
-    const before = this.maxHp;
-    this.abilities[ability] = Math.min(ABILITY_MAX, this.abilities[ability] + levels);
-    if (ability === 'health') this.hp += this.maxHp - before;
+  /** The villager of this level teaches him the skill of his shop. Upgrades he has stay. */
+  private learnFrom(level: LevelId): void {
+    const shop = LEVEL_REWARD[level];
+    if (shop) this.skills[SHOP_SKILL[shop]] ||= 1;
   }
 }
 

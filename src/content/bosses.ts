@@ -103,7 +103,7 @@ export function scaledHp(hp: number, heroDamage: number): number {
 
 /**
  * The sons Haradhon calls have their old health, and `growth` of it more for each point of damage
- * above `from`: what the hero has when he reaches the Keep without having bought any.
+ * the hero has above `from`.
  */
 const SUMMONED = { from: 1.5, growth: 0.25 };
 
@@ -135,7 +135,7 @@ const charge = (attack: AttackId, past = 80): BossStep => ({
 const back = (see: BossSense, pose: BossAnim): BossStep[] =>
   see.close ? [{ do: 'back', pose, ms: 320 }] : [];
 /**
- * The hero's opening. After dodging he needs about 0.5 s to come back, so 1300 ms leaves
+ * The hero's opening. After getting away he needs about 0.5 s to come back, so 1300 ms leaves
  * time for Space, A and 2000 ms for Space, A, S. Leaps, charges and dives earn the long one.
  */
 const rest = (ms: number): BossStep => ({ do: 'rest', ms });

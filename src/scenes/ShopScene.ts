@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
-import { ABILITY_MAX, SHOP_PRICE, type AbilityId } from '@/config/run';
+import { ABILITY_MAX, SHOP_SKILL, SKILLS, type AbilityId, type SkillId } from '@/config/run';
 import { bus } from '@/core/EventBus';
 import { STORY } from '@/content/story';
 import { PanelScene } from '@/scenes/PanelScene';
@@ -8,9 +8,16 @@ import { run } from '@/systems/RunState';
 
 const LABEL: Record<AbilityId, string> = { speed: 'Speed', damage: 'Damage', health: 'Max HP' };
 
+/** What a skill does, in words, for one of its `levels` in SKILLS. */
+const EFFECT: Record<SkillId, (value: number) => string> = {
+  dash: (ms) => `every ${ms / 1000} s`,
+  attackSpeed: (rate) => `+${Math.round((rate - 1) * 100)}%`,
+  invulnerability: (ms) => `${ms / 1000} s after a hit`,
+};
+
 /**
  * Shop overlay (opened with F at a trader in the Hub).
- * 1 = normal boost (+1 level) for coins. 2 = double boost (+2) for a gem.
+ * 1 = +1 level of the shop's ability for coins. 2 = +1 level of its skill for gems.
  */
 export class ShopScene extends PanelScene {
   private shop: AbilityId = 'speed';
@@ -24,15 +31,21 @@ export class ShopScene extends PanelScene {
   create(data: { shop: AbilityId }): void {
     this.shop = data.shop;
     const cx = GAME.WIDTH / 2;
-    this.openPanel(STORY.shops[this.shop].title, 560, 300);
+    this.openPanel(STORY.shops[this.shop].title, 560, 340);
 
     this.body = this.add
-      .text(cx, 270, '', { fontFamily: GAME.MONO, fontSize: '16px', color: '#eaf3ff', align: 'center', lineSpacing: 8 })
+      .text(cx, 270, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '16px',
+        color: '#eaf3ff',
+        align: 'center',
+        lineSpacing: 8,
+      })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.note = this.add
-      .text(cx, 392, '', { fontFamily: GAME.FONT, fontSize: '14px', color: '#b7f0c8' })
+      .text(cx, 414, '', { fontFamily: GAME.FONT, fontSize: '14px', color: '#b7f0c8' })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
@@ -44,15 +57,23 @@ export class ShopScene extends PanelScene {
   }
 
   private refresh(): void {
-    const level = run.abilities[this.shop];
-    const maxed = level >= ABILITY_MAX;
+    const { shop } = this;
+    const skill = SHOP_SKILL[shop];
+    const { levels } = SKILLS[skill];
+    const level = run.skills[skill];
+    const effect = EFFECT[skill];
+    const price = run.gemPrice(skill);
     this.body.setText(
       [
-        `${LABEL[this.shop]}  level ${level} / ${ABILITY_MAX}`,
         `Coins ${run.coins}    Gems ${run.gems}`,
         '',
-        maxed ? 'Fully upgraded.' : `[1] Normal boost  +1   ${run.coinPrice(this.shop)} coins`,
-        maxed ? '' : `[2] Double boost  +2   ${SHOP_PRICE.gems} gem`,
+        `${LABEL[shop]}  level ${run.abilities[shop]} / ${ABILITY_MAX}`,
+        run.canUpgrade(shop) ? `[1] +1 level   ${run.coinPrice(shop)} coins` : 'Fully upgraded.',
+        '',
+        `${STORY.skills[skill].name}  level ${level} / ${levels.length}   ${effect(levels[level - 1])}`,
+        price
+          ? `[2] ${effect(levels[level])}   ${price} gem${price > 1 ? 's' : ''}`
+          : 'Fully upgraded.',
         '',
         '[ESC] / [F] leave',
       ].join('\n'),
@@ -60,9 +81,11 @@ export class ShopScene extends PanelScene {
   }
 
   private buy(gem: boolean): void {
-    const ok = gem ? run.buyWithGems(this.shop) : run.buyWithCoins(this.shop);
+    const skill = SHOP_SKILL[this.shop];
+    const ok = gem ? run.buyWithGems(skill) : run.buyWithCoins(this.shop);
+    const what = gem ? STORY.skills[skill].name : LABEL[this.shop];
     this.note
-      .setText(ok ? `${LABEL[this.shop]} boosted!` : gem ? 'You need a gem.' : 'Not enough coins.')
+      .setText(ok ? `${what} improved!` : gem ? 'Not enough gems.' : 'Not enough coins.')
       .setColor(ok ? '#b7f0c8' : '#ffb4b4');
     bus.emit('run:changed', {});
     this.refresh();
