@@ -71,6 +71,7 @@ public/audio/             Optional audio files
 ## Non-obvious gotchas
 
 - **Run state vs old state:** use `run` (`RunState`) for run economy, HP, abilities, deaths, cleared levels, and judge mode. `gameState` is retained legacy starter state for lives/score/per-level counters; do not add Save v2 or conflicting state contracts.
+- **Leaving a stage:** `run.enterLevel` remembers coins and gems on arrival. Any new way to restart or leave a stage unfinished must call `run.abandonLevel()`, or its coins can be farmed.
 - **Scene cleanup:** unsubscribe `bus` handlers and scene/input listeners on scene `shutdown` (see `HudScene`, `GameScene`, `Portal`, `Npc`); scenes restart often (death, retry, portal travel, judge mode).
 - **Scenes expose `window.__DECODIFY__`** for Playwright/devtools; e2e tests use it to inspect/start scenes. Existing e2e assumptions include level ids `hub`, `ghat`, `grove`, `thicket`, `keep` and Level Select judge unlocking.
 - **Level Select layout** is sized for the current five cards (Hub + four worlds); update it and tests if level count changes.

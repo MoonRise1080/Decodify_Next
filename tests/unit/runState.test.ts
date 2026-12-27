@@ -67,6 +67,54 @@ describe('RunState', () => {
     expect(run.isPortalOpen('grove')).toBe(false);
   });
 
+  it('gives up what was picked up in a stage when he restarts or leaves by the menu', () => {
+    const run = new RunState();
+    run.coins = 12;
+    run.gems = 1;
+    run.enterLevel('thicket');
+    for (let i = 0; i < 2; i++) {
+      run.coins += 5;
+      run.gems += 1;
+      run.abandonLevel();
+      expect([run.coins, run.gems]).toEqual([12, 1]);
+      run.enterLevel('thicket');
+    }
+
+    // Who walks out keeps it, and it counts as his own in the next stage.
+    run.coins += 5;
+    run.enterLevel('hub');
+    run.enterLevel('ghat');
+    run.coins += 3;
+    run.abandonLevel();
+    expect([run.coins, run.gems]).toEqual([17, 1]);
+  });
+
+  it('gives no price back in the village', () => {
+    const run = new RunState();
+    run.coins = 8;
+    run.enterLevel('ghat');
+    run.enterLevel('hub');
+    expect(run.buyWithCoins('speed')).toBe(true);
+    run.abandonLevel();
+    expect(run.coins).toBe(0);
+    expect(run.abilities.speed).toBe(2);
+  });
+
+  it('does not undo a death or a fresh game', () => {
+    const run = new RunState();
+    run.coins = 100;
+    run.gems = 2;
+    run.enterLevel('ghat');
+    run.die();
+    run.abandonLevel();
+    expect([run.coins, run.gems]).toEqual([10, 0]);
+
+    run.enterLevel('ghat');
+    run.reset();
+    run.abandonLevel();
+    expect(run.coins).toBe(0);
+  });
+
   it('remembers in which boss fight the hero died, until a fresh game', () => {
     const run = new RunState();
     run.foe = 'son1';

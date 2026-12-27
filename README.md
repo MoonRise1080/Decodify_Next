@@ -56,7 +56,7 @@ Each attack plays its animation, and its hit lands once, on the frame where the 
 | :--- | :--- | :--- |
 | `U` | Level Select | Unlocks all levels **and turns on judge mode**: every hub portal and shop opens and the hero becomes **invincible**. Press `U` again to toggle invincibility. An `INVINCIBLE` tag shows in the HUD. |
 | `~` / `` ` `` | In a level | Open the live physics tuning panel |
-| `R` | In a level | Restart the level |
+| `R` | In a level | Restart the level, with the coins and gems you entered it with |
 | `R` (twice) | Title screen | Reset saved progress (be careful) |
 | `1`–`9` | Level Select | Quick-start a level card |
 
@@ -80,6 +80,7 @@ The two starter levels were replaced by these five.
 
 - **Roguelike run.** Every run starts in the village. Only Portal I is open at first; each cleared world opens the next portal.
 - **Death rule.** At 0 HP the hero dies and wakes in the village, between the shops and the portals. **Gems are lost and only 10% of your coins are kept.** Your ability levels, open shops and open portals stay until you start a new run.
+- **Keeping what you find.** Restarting a world, or leaving it through the pause menu, gives up the coins and gems you picked up there. Walk out with the freed villager, or through the portal on a return visit, to keep them.
 - **Boss → cage → rescue.** Each son keeps a villager in a cage. When the boss falls, the cage opens; touch the villager to free them and finish the world.
 - **Return visits.** In a world you already cleared, the son's **shadow** waits: black with red eyes, twice his health, 25% faster, and he drops a gem each time. The fight is optional: a portal at the far end takes you back to the village (`F`). A shadow's health also grows with your damage upgrades, at half the rate.
 - **Powers on rescue.** World I grants **Speed**, World II grants **Damage**, and World III grants a big **Max HP** boost (+3 levels).

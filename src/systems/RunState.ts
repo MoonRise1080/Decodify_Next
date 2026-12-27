@@ -33,6 +33,8 @@ export class RunState {
   allOpen = false;
   /** Judge mode: the hero takes no damage. Toggled with U on Level Select. */
   invincible = false;
+  /** The coins and gems he entered the stage with. None in the village, and none once he died. */
+  private purse: { coins: number; gems: number } | null = null;
 
   constructor() {
     this.hp = this.maxHp;
@@ -64,6 +66,22 @@ export class RunState {
     return Object.entries(LEVEL_REWARD).some(
       ([level, reward]) => reward?.ability === ability && this.cleared.has(level as LevelId),
     );
+  }
+
+  /**
+   * Remember the money he brings into a stage. Not in the village: he shops there, and would get
+   * the price back while keeping the upgrade.
+   */
+  enterLevel(level: string): void {
+    this.purse = level === 'hub' ? null : { coins: this.coins, gems: this.gems };
+  }
+
+  /**
+   * He restarts the stage or leaves it by the menu, so what he picked up there is gone, or he could
+   * collect it again and again. Who walks out by the cage or the portal keeps it.
+   */
+  abandonLevel(): void {
+    if (this.purse) ({ coins: this.coins, gems: this.gems } = this.purse);
   }
 
   /** Boss beaten, captive freed. Returns the granted ability (if any). */
@@ -122,6 +140,7 @@ export class RunState {
     this.foe = null;
     this.coins = kept;
     this.gems = 0;
+    this.purse = null; // the loss is final
     this.hp = this.maxHp;
     return { kept, lost };
   }
@@ -130,6 +149,7 @@ export class RunState {
   reset(): void {
     this.coins = 0;
     this.gems = 0;
+    this.purse = null;
     this.deaths = 0;
     this.deathsTo = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
     this.foe = null;

@@ -3,6 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
+import type { GameScene } from '@/scenes/GameScene';
 import { gameState } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
 import { run } from '@/systems/RunState';
@@ -37,6 +38,7 @@ export class HudScene extends Phaser.Scene {
   private waitingBar!: BossBar;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
+  /** The level it was made for. The e2e tests wait for it. */
   private levelId = '';
 
   constructor() {
@@ -96,7 +98,7 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.pauseGame());
+      .on('pointerdown', () => (this.scene.get(SCENES.GAME) as GameScene).pauseGame());
 
     this.toast = this.add
       // Top of the screen, under the HUD bar, see-through: never covers the hero.
@@ -207,11 +209,5 @@ export class HudScene extends Phaser.Scene {
         });
       },
     });
-  }
-
-  private pauseGame(): void {
-    if (this.scene.isPaused(SCENES.GAME)) return;
-    this.scene.pause(SCENES.GAME);
-    this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
   }
 }

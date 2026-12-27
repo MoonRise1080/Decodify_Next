@@ -12,7 +12,7 @@ import { bossLine } from '@/systems/BossLines';
  * that the U judge shortcut unlocks every level, that every boss waits, warns, hits
  * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
  * his sons and strikes from the dark first, that a bat pauses after its swoop, or
- * is gone in the Thicket, and that nobody gets through spikes heart by heart — all without a runtime error.
+ * is gone in the Thicket, that a restart gives up what was picked up, and that nobody gets through spikes heart by heart — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -171,6 +171,86 @@ test('beating the Ghat boss opens the next portal and leaves his shadow behind',
   });
   expect(drop).toEqual([0, 1]);
   await page.waitForFunction(() => !(window as { boss?: any }).boss.active);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('restarting or leaving by the menu gives up what was picked up, and death stays final', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => levelId(page)).toBe('hub');
+
+  /** The coins on the HUD: the money itself is out of reach of the page. */
+  const money = () =>
+    page.evaluate(() => {
+      const hud = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Hud');
+      return [Number(hud.coinsText.text), Number(hud.gemsText.text)];
+    });
+  /** Enter a level, or wait until a key has done so. The mark tells a new visit from the old one. */
+  const arrive = async (id: string) => {
+    await page.waitForFunction((id) => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      return scene.scene.isActive() && scene.levelDef.id === id && !scene.player.seen;
+    }, id);
+    await page.evaluate(() => {
+      (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').player.seen = true;
+    });
+  };
+  const enter = async (id: string) => {
+    await page.evaluate(
+      (levelId) =>
+        (window as { __DECODIFY__?: any }).__DECODIFY__.scene
+          .getScene('Game')
+          .scene.start('Game', { levelId }),
+      id,
+    );
+    await arrive(id);
+  };
+  /** Pick up the hidden gem and ten of the coins that lie in the stage. */
+  const collect = () =>
+    page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const items = [...scene.groups.coins.getChildren()];
+      const coins = items.filter((item: any) => !item.isGem).slice(0, 10);
+      for (const item of [...coins, items.find((item: any) => item.isGem)]) scene.handleCoin(item);
+    });
+
+  await arrive('hub');
+  await enter('ghat');
+  await collect();
+  expect(await money()).toEqual([10, 1]);
+  await page.keyboard.press('KeyR');
+  await arrive('ghat');
+  expect(await money()).toEqual([0, 0]);
+
+  // Out by the pause menu, F.
+  await collect();
+  expect(await money()).toEqual([10, 1]);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => activeScenes(page)).toContain('Pause');
+  await page.keyboard.press('KeyF');
+  await arrive('hub');
+  expect(await money()).toEqual([0, 0]);
+
+  // While he dies, neither R nor the pause button of the HUD gets him out of it.
+  await enter('ghat');
+  await collect();
+  await page.evaluate(() =>
+    (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').damagePlayer(99),
+  );
+  expect(await money()).toEqual([1, 0]);
+  await page.keyboard.press('KeyR');
+  await page.evaluate(() => {
+    const hud = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Hud');
+    hud.children.list.find((item: any) => item.text === '❚❚').emit('pointerdown');
+  });
+  await page.waitForTimeout(300);
+  expect(await levelId(page)).toBe('ghat');
+  expect(await activeScenes(page)).not.toContain('Pause');
+  await arrive('hub');
+  expect(await money()).toEqual([1, 0]);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 

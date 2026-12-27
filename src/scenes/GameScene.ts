@@ -110,6 +110,7 @@ export class GameScene extends Phaser.Scene {
     // The village is safe: rest to full HP.
     if (def.id === 'hub') run.heal(run.maxHp);
     gameState.startLevel(def.id);
+    run.enterLevel(def.id);
 
     // Speed ability scales the run speed.
     baseMaxRun ??= TUNING.maxRun;
@@ -278,7 +279,9 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (this.finished || this.dying) return;
+      run.abandonLevel();
+      this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -541,8 +544,9 @@ export class GameScene extends Phaser.Scene {
     this.scene.start(SCENES.RESULT, result);
   }
 
-  private pauseGame(): void {
-    if (this.finished || this.dying) return;
+  /** Also called by the pause button of the HUD. */
+  pauseGame(): void {
+    if (this.finished || this.dying || this.scene.isPaused()) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
