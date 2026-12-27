@@ -20,6 +20,12 @@ export interface CreatureArt {
   glowOf?: string;
 }
 
+/** Someone in the village. They all stand on the same body, in other clothes. */
+function villager(key: string, color: string): CreatureArt {
+  const body = { w: 17, h: 43, x: 23, y: 21 };
+  return { key, file: `npc-village/${key}.png`, frame: 64, frames: 5, fps: 5, body, color };
+}
+
 export const CREATURES = {
   slime: { key: 'enemy-slime', file: 'enemy-slime/walk.png', frame: 156, frames: 6, fps: 8, body: { w: 34, h: 20, x: 61, y: 68 }, color: '#4cc25a' },
   rat: { key: 'enemy-rat', file: 'enemy-rat/run.png', frame: 70, frames: 8, fps: 14, body: { w: 34, h: 16, x: 18, y: 26 }, color: '#4a4f6a' },
@@ -33,8 +39,20 @@ export const CREATURES = {
   trader1: { key: 'trader-1', file: 'npc-shop/trader-1.png', frame: 128, frames: 6, fps: 6, body: { w: 30, h: 70, x: 40, y: 58 }, color: '#3a3a6a' },
   trader2: { key: 'trader-2', file: 'npc-shop/trader-2.png', frame: 128, frames: 14, fps: 8, body: { w: 30, h: 70, x: 40, y: 58 }, color: '#6a3a3a' },
   trader3: { key: 'trader-3', file: 'npc-shop/trader-3.png', frame: 128, frames: 6, fps: 6, body: { w: 30, h: 70, x: 40, y: 58 }, color: '#3a6a5a' },
-  gambler: { key: 'gambler', file: 'npc-village/gambler.png', frame: 64, frames: 5, fps: 5, body: { w: 17, h: 43, x: 23, y: 21 }, color: '#5a2a8a' },
-  gemKeeper: { key: 'gem-keeper', file: 'npc-village/gem-keeper.png', frame: 64, frames: 5, fps: 5, body: { w: 17, h: 43, x: 23, y: 21 }, color: '#2a5a8a' },
+  gambler: villager('gambler', '#5a2a8a'),
+  gemKeeper: villager('gem-keeper', '#2a5a8a'),
+  guide: villager('guide', '#2a6ab0'),
+  fencer: villager('fencer', '#a02a3a'),
+  storyteller: villager('storyteller', '#b09060'),
+  watcher: villager('watcher', '#6a4a90'),
+  gravedigger: villager('gravedigger', '#6a7468'),
+  elder: villager('elder', '#d6d6dc'),
+  dancer: villager('dancer', '#e2603c'),
+  woodcutter: villager('woodcutter', '#c44038'),
+  bookkeeper: villager('bookkeeper', '#5a82aa'),
+  stableboy: villager('stableboy', '#2a8a3a'),
+  cook: villager('cook', '#3a9a4a'),
+  idler: villager('idler', '#60aaa0'),
 } satisfies Record<string, CreatureArt>;
 
 export type CreatureId = keyof typeof CREATURES;

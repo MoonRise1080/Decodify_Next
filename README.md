@@ -6,7 +6,7 @@
 
 Haradhon had ten sons. A black curse fell on his family and took seven of them. Demons now wear the bodies of the three sons who are left, and the heart of the curse has taken Haradhon himself.
 
-You set out from his village through four portals. In each world a possessed son holds a villager in a cage. Defeat the son, free the villager, and the village grows stronger. Then face Haradhon in his keep and break the curse.
+You set out from his village through four portals. In each world a possessed son holds a villager in a cage. Defeat the son, free the villager, and the village grows stronger. Then face Haradhon in his keep. Only when he follows his ten sons into death can they all rest in peace.
 
 ## Quickstart
 
@@ -39,7 +39,7 @@ Each attack plays its animation, and its hit lands once, on the frame where the 
 
 | Action | Keys |
 | :--- | :--- |
-| Enter a portal / talk to a trader, the gambler or the gem keeper | `F` |
+| Enter a portal / talk to a trader or to anyone else in the village / hear the next page | `F` |
 | Buy in a shop: a level of its ability for coins / of its skill for gems | `1` / `2` |
 | Answer in a talk | `1` / `2` |
 | Leave a shop or a talk | `Esc` or `F` |
@@ -68,7 +68,7 @@ To test any world in seconds: **Title → `L` → `U` → pick a card**.
 
 | # | Level (id) | Setting and mechanic | Enemies | Boss | Caged villager |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued. The gambler is here from the start, the gem keeper after the first son |
+| Hub | Haradhon's Village (`hub`) | Painted village: campsite, three shops, four portals | none | none | Shopkeepers appear here once rescued, the gem keeper after the first son. The gambler and five others are here from the start, and more people come with every son you beat |
 | I | The Drowned Ghat (`ghat`) | River banks in daylight, with a castle on a hill beyond the water; cursed water pits burn on touch; the way leads down from a cliff, over thin platforms and gliding paddles | Slime, Rat | **Youngest Son, the Drowned** (masked swordsman: slashes, and leaps into an overhead cut) | Bhola → Speed stall, and the dash |
 | II | The Pale Grove (`grove`) | Orange woods on a pale, windy autumn day, made for running: long flat stretches, springs up to the canopy, spike pits, a gliding paddle | Rat, Slime, Bat | **Middle Son, the Hollow** (wandering swordsman: two swings, then a charge) | Kamini → Damage forge, and faster attacks |
 | III | The Black Thicket (`thicket`) | A misty wood in darkness: you only see a circle of light around the hero. Paddles over thorn pits, and roads that look right but lead nowhere or back; a wrong turn costs time, never health, and ends at a small trove, but where the road forks, more coins lie on the right one | Bat, Slime, Mimic | **Eldest Son, the Thorned** (hooded sorcerer: floats, dives, and must then stand) | Dadu → Health hut, and longer invulnerability after a hit |
@@ -98,6 +98,17 @@ The two starter levels were replaced by these five.
   - Coins raise its **ability** by a level (8 coins for the first, rising to 60 for the last).
   - Gems improve its **skill**.
   - Each world hides one gem, and every son and every shadow drops one. Now and then a golden bat does, too, and the gambler bets some.
+- **The people of the village.** When you come near, they say something by themselves, once per visit. `F` lets them tell more, page by page, in a box over their heads. You stay free to move, and if you walk away they stop.
+  - **Five are always there:** a washerwoman at the campsite explains how to move, a guard how to fight, and a storyteller by the fire knows the next boss. The watcher stands beside the newest open portal, tells you what waits behind it, and what she thinks the sons are really doing there. The gravedigger, by the rocks where you wake after a death, counts how often you died and to whom.
+  - **Seven come and go,** most of them around the shops. One is there at first, and one more for each son you beat, up to three at a time. Who it is changes every time you come home, and those whose story you have not heard to the end come first. Each knows another part of what happened to Haradhon's family.
+
+    | After | Who may come | Tells |
+    | :--- | :--- | :--- |
+    | the start | the elder, the dancer | how the family was cursed; the fourth eldest son |
+    | the first son | the woodcutter, the bookkeeper | the second youngest son and his axe; why the shops have limits |
+    | the second son | the stableboy | the youngest son, who raced horses |
+    | the third son | the cook, the idler | the third youngest son, who was never full; why none of this makes sense |
+
 - **The gambler.** He waits before the shops and does not think much of you. Once you have faced a boss he stands by the portals, and once the first son is beaten he makes you an offer (`F`): all your coins, on a shadow or on the next world. He pays when you talk to him, and the HUD shows a running bet.
   - **A shadow:** the Youngest's pays **2 times** the bet, the Middle Son's **3 times**, the Eldest's **4 times**. The first one you beat counts. Come back to the village without a beaten shadow and the bet is **lost**, whether you fought or not. Restarting or leaving once the shadow is awake loses it too.
   - **The next world:** clear it on your very first try, and you get your coins back **and a gem**. Dying, leaving or restarting there loses the bet. He only offers this for a world you have never been in, and not for Haradhon's Keep.
@@ -130,7 +141,7 @@ The two starter levels were replaced by these five.
   - **In the dark** you only see a small circle around the hero, and Haradhon is gone until his mark shows where he will strike. It is quick and there is no glow: get away from him at once. Then the light returns.
   - **At 10%** he strikes from the dark three times in a row.
 - **New hazards.** Two new tile kinds, `water` and `thorns`. Hazards and pits cost 1 HP and put you back on the last safe ground.
-- **HUD.** Your health as a golden bar with a line between the hearts, how often you died, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero. What bosses and freed villagers say stands over their own heads.
+- **HUD.** Your health as a golden bar with a line between the hearts, how often you died, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero. What bosses, freed villagers and the people of the village say stands over their own heads.
 - **Audio.** Village, boss and final-boss music; sound effects for attacks, jumps, coins, portals and menus; mute with `M`.
 
 ### Code map (new and changed)
@@ -145,12 +156,12 @@ The two starter levels were replaced by these five.
 | Villagers, gems, portals | `src/entities/Captive.ts`, `src/entities/Gem.ts`, `src/entities/Portal.ts` |
 | What people say, over their heads | `src/ui/SpeechBox.ts` |
 | Hub shops and shop screen | `src/systems/HubShops.ts`, `src/scenes/ShopScene.ts` |
-| Gambler and gem keeper | `src/systems/Villagers.ts` (where they stand, what they say and take), `src/systems/HubPeople.ts`, `src/scenes/TalkScene.ts`, the bet itself in `src/systems/RunState.ts` |
+| People of the village | `src/systems/Villagers.ts` (who is there, where, and what they say and take), `src/systems/HubPeople.ts`, `src/scenes/TalkScene.ts` (gambler and gem keeper), the bet itself in `src/systems/RunState.ts` |
 | Darkness, audio, sprite strips | `src/systems/Darkness.ts`, `src/core/audio.ts`, `src/core/creatures.ts` |
 | Levels | `src/levels/{hub,ghat,grove,thicket,keep}/*.json` |
 | Story text | `src/content/story.ts` |
 | Ending | `src/scenes/EndingScene.ts` |
-| Tests | `tests/unit/runState.test.ts` (run, shops, skills, death rule, judge mode), `tests/unit/combo.test.ts` (attack timing), `tests/unit/villagers.test.ts` (bets, gambler, gem keeper), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts`, `tests/unit/bossLines.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases, lines and art), `tests/e2e/smoke.spec.ts` |
+| Tests | `tests/unit/runState.test.ts` (run, shops, skills, death rule, judge mode), `tests/unit/combo.test.ts` (attack timing), `tests/unit/villagers.test.ts` (who is in the village and what they tell, bets, gem keeper), `tests/unit/bossBrain.test.ts`, `tests/unit/bossPhases.test.ts`, `tests/unit/bossLines.test.ts` and `tests/unit/bosses.test.ts` (boss moves, phases, lines and art), `tests/e2e/smoke.spec.ts` |
 
 ## AI features and offline behaviour
 
@@ -166,7 +177,7 @@ This build ships **no runtime AI feature**. The game never makes a network reque
 | Caged villagers (Homeless 1–3) and traders (Trader 1–3) | [Craftpix.net](https://craftpix.net) | [Craftpix file licence](https://craftpix.net/file-licenses/) |
 | Village hub art, the ground and moving platforms of the levels, the backgrounds of the levels and the title, the Ghat's water, the Grove's leaves, and the Keep's torches, statues and graves | [GandalfHardcore](https://gandalfhardcore.itch.io/) pixel-art packs, composed into one hub image. The ground tiles, the platforms, the layers of the backgrounds, the leaves and the statues are cut or put together from pieces of the same packs | Use in games allowed; redistributing the raw files is not, so only the composed and cut images ship |
 | The hero's health bar | The yellow bar of the *Hp bar* pack by [GandalfHardcore](https://gandalfhardcore.itch.io/), made longer | Same as above |
-| The gambler and the gem keeper | *Character Asset Pack* by [GandalfHardcore](https://gandalfhardcore.itch.io/), put together from its bodies, clothes and hair | Same as above |
+| The people of the village, except the traders | *Character Asset Pack* by [GandalfHardcore](https://gandalfhardcore.itch.io/), put together from its bodies, clothes and hair, some of them recoloured | Same as above |
 | Music and sound effects (`public/audio/`) | Added by the team | Source and licence to be confirmed |
 | Coins, gem, other hazards | Drawn in code at runtime | Part of this project |
 

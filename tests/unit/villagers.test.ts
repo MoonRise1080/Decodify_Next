@@ -3,7 +3,14 @@ import { HUB } from '@/config/hub';
 import { LEVEL_ORDER, WAGER, type LevelId } from '@/config/run';
 import { STORY } from '@/content/story';
 import { RunState } from '@/systems/RunState';
-import { VILLAGERS } from '@/systems/Villagers';
+import {
+  drawVisitors,
+  PEOPLE,
+  VILLAGERS,
+  VISITORS,
+  whoIsThere,
+  type VisitorId,
+} from '@/systems/Villagers';
 
 const { gambler, gemKeeper } = VILLAGERS;
 const lines = STORY.people.gambler;
@@ -350,15 +357,150 @@ describe('the gem keeper', () => {
   });
 });
 
+const { guide, storyteller, watcher, gravedigger } = VILLAGERS;
+const SONS: LevelId[] = ['ghat', 'grove', 'thicket'];
+
+describe('those who only tell', () => {
+  it('speak of the stage that lies ahead', () => {
+    const tales = STORY.people;
+    LEVEL_ORDER.forEach((stage, sons) => {
+      const run = runAfter(SONS.slice(0, sons));
+      expect(storyteller.remark(run)).toBe(tales.storyteller.says[stage]);
+      expect(storyteller.story(run)).toBe(tales.storyteller.tells[stage]);
+      expect(watcher.story(run)).toBe(tales.watcher.tells[stage]);
+      expect(guide.remark(run)).toBe(tales.guide.says[stage]);
+      expect(guide.story(run)).toBe(tales.guide.tells); // the keys do not change
+    });
+  });
+
+  it('leave the watcher beside the newest open portal', () => {
+    LEVEL_ORDER.forEach((_, sons) => {
+      const x = watcher.place(runAfter(SONS.slice(0, sons)));
+      const gaps = HUB.portals.map((portal) => Math.abs(portal - x));
+      expect(Math.min(...gaps)).toBe(gaps[sons]);
+    });
+  });
+
+  it('let the gravedigger count every death, and who caused it', () => {
+    const run = new RunState();
+    const { noDeaths, tells, keeper } = STORY.people.gravedigger;
+    expect(gravedigger.story(run)).toEqual([noDeaths, ...tells]);
+    expect(gravedigger.remark(run)).toContain('No grave for you yet');
+
+    run.die();
+    expect(gravedigger.story(run)[0]).toBe(
+      'Let me see my notes. You fell once to everything else out there.',
+    );
+    for (const boss of ['son1', 'son1', 'son2'] as const) {
+      run.face(boss);
+      run.die();
+    }
+    expect(gravedigger.story(run)[0]).toBe(
+      'Let me see my notes. You fell twice to the youngest, once to the middle one and once to everything else out there.',
+    );
+    expect(gravedigger.remark(run)).toMatch(/four/i);
+    expect(gravedigger.story(run)).not.toContain(keeper);
+    run.clearLevel('ghat');
+    expect(gravedigger.story(run)).toContain(keeper);
+  });
+
+  it('say nothing that is too long for the box over their heads, or has a gap in it', () => {
+    for (const sons of [0, 1, 2, 3]) {
+      const run = runAfter(SONS.slice(0, sons));
+      for (let deaths = 0; deaths < 14; deaths++, run.die()) {
+        for (const { remark, story } of Object.values(PEOPLE)) {
+          if (!story) continue;
+          const [first, ...others] = story(run);
+          const pages = remark === gravedigger.remark ? others : [first!, ...others];
+          expect(remark(run)!.length).toBeLessThanOrEqual(80);
+          for (const page of pages) expect(page.length, page).toBeLessThanOrEqual(120);
+          for (const text of [remark(run)!, first!, ...others]) {
+            expect(text).not.toMatch(/[{}]|undefined/);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('the visitors', () => {
+  const ids = (run: RunState) => drawVisitors(run).map(({ id }) => id);
+
+  it('grow in number with every son, up to three, and nobody comes too early', () => {
+    for (const [sons, most] of [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 3],
+    ] as const) {
+      const run = runAfter(SONS.slice(0, sons));
+      const seen = new Set<string>();
+      for (let i = 0; i < 200; i++) {
+        const there = drawVisitors(run);
+        expect(there).toHaveLength(most);
+        expect(new Set(there.map(({ id }) => id)).size).toBe(most);
+        expect(new Set(there.map(({ x }) => x)).size).toBe(most); // each in a place of his own
+        for (const { id, x } of there) {
+          expect((VISITORS[id as VisitorId].places as readonly number[]).includes(x)).toBe(true);
+          seen.add(id);
+        }
+      }
+      const expected = Object.entries(VISITORS).filter(([, { from }]) => from <= sons);
+      expect([...seen].sort()).toEqual(expected.map(([id]) => id).sort());
+    }
+  });
+
+  it('come back only when he has heard everyone else, until a fresh game', () => {
+    const run = runAfter(SONS);
+    const everyone = Object.keys(VISITORS);
+    for (const id of everyone.slice(0, 4)) run.heard.add(id);
+    expect(ids(run).sort()).toEqual(everyone.slice(4).sort());
+    for (const id of everyone.slice(4)) run.heard.add(id);
+    expect(ids(run)).toHaveLength(3);
+    run.die();
+    expect(run.heard.size).toBe(everyone.length);
+    run.reset();
+    expect(run.heard.size).toBe(0);
+  });
+
+  it('are all let in when the judges open the village', () => {
+    const run = new RunState();
+    run.toggleJudgeMode();
+    expect(ids(run)).toHaveLength(3);
+    for (const id of ['elder', 'dancer', 'woodcutter', 'bookkeeper']) run.heard.add(id);
+    expect(ids(run).sort()).toEqual(['cook', 'idler', 'stableboy']);
+  });
+});
+
 describe('the places in the village', () => {
+  const { visitors } = HUB.people;
+  const places = [
+    ...Object.values(HUB.people).filter((place) => typeof place === 'number'),
+    ...Object.values(HUB.people.watcher),
+    ...Object.values(visitors).flat(),
+  ];
+
   it('are clear of the shops, the portals and the hero who wakes', () => {
     const reach = 30 + 9; // half the trigger and half the hero
-    for (const x of Object.values(HUB.people)) {
+    for (const x of places) {
       for (const shop of Object.values(HUB.shops)) {
         expect(Math.abs(x - shop.x)).toBeGreaterThan(reach + shop.halfWidth * 0.7);
       }
       for (const portal of HUB.portals) expect(Math.abs(x - portal)).toBeGreaterThan(reach + 32);
       expect(Math.abs(x - HUB.wakeX)).toBeGreaterThan(reach);
     }
+  });
+
+  it('leave room between any two people', () => {
+    const sorted = [...places].sort((a, b) => a - b);
+    // Only one place of the watcher is taken at a time.
+    const others = sorted.filter((x) => !Object.values<number>(HUB.people.watcher).includes(x));
+    for (const [i, x] of others.slice(1).entries())
+      expect(x - others[i]!).toBeGreaterThanOrEqual(55);
+    const run = runAfter(SONS);
+    run.face('son1');
+    const there = whoIsThere(run).map(({ x }) => x);
+    expect(there).toHaveLength(7 + 3);
+    expect(new Set(there).size).toBe(there.length);
   });
 });

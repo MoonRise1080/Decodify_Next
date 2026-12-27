@@ -4,7 +4,7 @@ import { playSfx } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { PanelScene } from '@/scenes/PanelScene';
 import { run } from '@/systems/RunState';
-import { VILLAGERS, type Talk, type VillagerId } from '@/systems/Villagers';
+import { VILLAGERS, type DealerId, type Talk } from '@/systems/Villagers';
 
 const WIDTH = 660;
 const MARGIN = 32;
@@ -12,9 +12,9 @@ const GAP = 16;
 /** Room for the name at the top. */
 const HEADING = 50;
 
-/** A talk with someone in the village (opened with F). What is said: systems/Villagers. */
+/** A talk with the gambler or the gem keeper (opened with F). What is said: systems/Villagers. */
 export class TalkScene extends PanelScene {
-  private who: VillagerId = 'gambler';
+  private who: DealerId = 'gambler';
   private talk!: Talk;
   private deed!: Phaser.GameObjects.Text;
   private says!: Phaser.GameObjects.Text;
@@ -24,7 +24,7 @@ export class TalkScene extends PanelScene {
     super(SCENES.TALK);
   }
 
-  create(data: { who: VillagerId }): void {
+  create(data: { who: DealerId }): void {
     this.who = data.who;
     this.openPanel(VILLAGERS[this.who].name, WIDTH, 300);
     const text = (style: Phaser.Types.GameObjects.Text.TextStyle) =>

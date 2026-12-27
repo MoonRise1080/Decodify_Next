@@ -11,12 +11,11 @@ export interface HubSpotOptions {
   /** How high above the floor the prompt ends, px. */
   promptY: number;
   prompt: string;
-  /** The window that F opens over the paused village. */
-  scene: string;
-  data: object;
+  /** What F does here. */
+  use: () => void;
 }
 
-/** A place in the village where F opens a window: an invisible trigger and a prompt. */
+/** A place in the village where F does something: an invisible trigger and a prompt. */
 export class HubSpot {
   private zone: Phaser.GameObjects.Zone;
   private prompt: Phaser.GameObjects.Text;
@@ -47,13 +46,26 @@ export class HubSpot {
     return this.prompt.visible;
   }
 
-  /** Shows the prompt while the hero stands here. Returns true if he pressed F. */
-  update(): boolean {
-    const inside = this.scene.physics.overlap(this.scene.player, this.zone);
+  /** What the prompt says from now on. */
+  relabel(prompt: string): void {
+    this.prompt.setText(prompt);
+  }
+
+  /**
+   * Shows the prompt while the hero stands here, unless someone nearer is `on`. Returns true if he
+   * pressed F.
+   */
+  update(on = true): boolean {
+    const inside = on && this.scene.physics.overlap(this.scene.player, this.zone);
     this.prompt.setVisible(inside);
     if (!inside || !input.consumeInteract()) return false;
-    this.scene.scene.pause();
-    this.scene.scene.launch(this.options.scene, this.options.data);
+    this.options.use();
     return true;
   }
+}
+
+/** Open a window over the paused village. */
+export function openWindow(scene: GameScene, key: string, data: object): void {
+  scene.scene.pause();
+  scene.scene.launch(key, data);
 }

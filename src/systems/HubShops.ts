@@ -3,7 +3,7 @@ import { HUB } from '@/config/hub';
 import { animKey, CREATURES, type CreatureId } from '@/core/creatures';
 import { STORY } from '@/content/story';
 import type { AbilityId } from '@/config/run';
-import { HubSpot } from '@/systems/HubSpot';
+import { HubSpot, openWindow } from '@/systems/HubSpot';
 import { run } from '@/systems/RunState';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -46,8 +46,7 @@ export class HubShops {
           width: halfWidth * 1.4,
           promptY: 150,
           prompt: `${STORY.shops[shop].title}\nPress F to trade`,
-          scene: SCENES.SHOP,
-          data: { shop },
+          use: () => openWindow(scene, SCENES.SHOP, { shop }),
         }),
       );
     }

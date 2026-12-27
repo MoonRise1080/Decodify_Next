@@ -10,8 +10,8 @@ const COUNTS: Record<BossId, readonly BossId[] | 'every death'> = {
   haradhon: ['son1', 'son2', 'son3'],
 };
 
-/** What he says from `from` on (see `opens` in content/story.ts). */
-interface LineGroup {
+/** What someone says once a number has reached `from` (see `opens` in content/story.ts). */
+export interface LineGroup {
   from: number;
   lines: readonly string[];
 }
@@ -27,11 +27,13 @@ export function deathsCounted(id: BossId, { deaths, deathsTo }: Deaths): number 
 
 /** What a boss says when his fight begins, by how often the hero has died so far. Phaser-free. */
 export function bossLine(id: BossId, run: Deaths): string {
-  const count = deathsCounted(id, run);
-  const groups: readonly LineGroup[] = STORY.bosses[id].opens;
+  return pickLine(STORY.bosses[id].opens, deathsCounted(id, run), run.deathsTo[id]);
+}
+
+/** The line for this number. `visit` picks another one each time the hero comes back. */
+export function pickLine(groups: readonly LineGroup[], count: number, visit: number): string {
   const { lines } = groups.filter(({ from }) => from <= count).at(-1)!;
-  // Another line each time the hero comes back to him.
-  return fillIn(lines[run.deathsTo[id] % lines.length]!, count);
+  return fillIn(lines[visit % lines.length]!, count);
 }
 
 const NUMBERS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');

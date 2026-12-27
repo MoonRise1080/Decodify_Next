@@ -13,10 +13,10 @@ import { bossLine } from '@/systems/BossLines';
  * and can be beaten, that the hero's combo interrupts an attack but not an opening, that the sons mock the hero for his deaths, that Haradhon calls
  * his sons and strikes from the dark first, that a bat pauses after its swoop, or
  * is gone in the Thicket, that a restart gives up what was picked up, that the health bar stays empty
- * until the hero wakes in the village, that the gambler
- * pays both kinds of bet and keeps a lost one, that gems are safe with their keeper, that a villager
- * teaches a skill and improves it for a gem, that the hero cannot dash through an enemy or
- * spikes, and that nobody gets through spikes heart by heart — all without a runtime error.
+ * until the hero wakes in the village, that the gambler pays both kinds of bet and keeps a lost one,
+ * that gems are safe with their keeper, that a villager tells his story over his head, that another
+ * teaches a skill and improves it for a gem, that the hero cannot dash through an enemy or spikes, and
+ * that nobody gets through spikes heart by heart — all without a runtime error.
  *
  *   npx playwright install chromium
  *   npm run test:e2e
@@ -363,14 +363,12 @@ test.describe('the village', () => {
       news,
     );
 
-  /** What the gambler says by himself. */
-  const remark = (page: Page) =>
-    page.evaluate(
-      () =>
-        (window as { __DECODIFY__?: any }).__DECODIFY__.scene
-          .getScene('Game')
-          .hubPeople?.people.find((person: any) => person.id === 'gambler').bubble?.text,
-    );
+  /** What is in the box over someone's head, if he is the one who speaks. */
+  const words = (page: Page, id: string) =>
+    page.evaluate((id) => {
+      const { hubPeople } = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      return hubPeople?.speaker?.id === id ? hubPeople.words.text : undefined;
+    }, id);
 
   test.beforeEach(async ({ page }) => {
     await bootToTitle(page);
@@ -381,7 +379,7 @@ test.describe('the village', () => {
   test('the gambler takes a bet, and pays when the shadow falls', async ({ page }) => {
     const errors = collectErrors(page);
     await approach(page, 'gambler');
-    await expect.poll(() => remark(page)).toBe(gambler.newcomer);
+    await expect.poll(() => words(page, 'gambler')).toBe(gambler.newcomer);
 
     await beatFirstSon(page);
     expect(await talk(page, 'gambler', 'Digit1')).toContain('You finally did it');
@@ -414,6 +412,38 @@ test.describe('the village', () => {
     await page.keyboard.press('KeyR');
     await arrive(page, 'thicket');
     await told(page, gambler.keeps(10));
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('a villager speaks by himself, and tells his story page by page', async ({ page }) => {
+    const errors = collectErrors(page);
+    const { watcher, storyteller } = STORY.people;
+    await approach(page, 'watcher');
+    await expect.poll(() => words(page, 'watcher')).toBe(watcher.says.ghat);
+    for (const text of watcher.tells.ghat) {
+      await page.keyboard.press('KeyF');
+      await expect.poll(() => words(page, 'watcher')).toBe(text);
+    }
+    // The box is over his head, and the village goes on around them.
+    const place = await page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
+      const { speaker, words } = scene.hubPeople;
+      const { sprite } = speaker;
+      return { aside: words.x - sprite.x, over: sprite.getBounds().top - words.y };
+    });
+    expect(place.aside).toBe(0);
+    expect(place.over).toBeGreaterThan(0);
+    expect(await activeScenes(page)).toEqual(['Game', 'Hud']);
+    await page.keyboard.press('KeyF');
+    await expect.poll(() => words(page, 'watcher')).toBeUndefined();
+
+    // Who walks away in the middle of it hears no more.
+    await approach(page, 'storyteller');
+    await page.waitForTimeout(100);
+    await page.keyboard.press('KeyF');
+    await expect.poll(() => words(page, 'storyteller')).toBe(storyteller.tells.ghat[0]);
+    await approach(page, 'fencer');
+    await expect.poll(() => words(page, 'storyteller')).toBeUndefined();
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
@@ -468,8 +498,12 @@ test.describe('the village', () => {
       (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game').damagePlayer(99),
     );
     await arrive(page, 'hub');
-    await expect.poll(() => remark(page)).toBe(gambler.doubt);
+    // He wakes between the two, and only one speaks at a time.
+    const { gravedigger } = STORY.people;
+    await expect.poll(() => words(page, 'gravedigger')).toBe(gravedigger.says[1].lines[0]);
     await told(page, gambler.keeps(10));
+    await approach(page, 'gambler');
+    await expect.poll(() => words(page, 'gambler')).toBe(gambler.doubt);
     await talk(page, 'gemKeeper', 'Digit2');
     expect(await money(page)).toEqual([0, 1]);
     expect(errors, errors.join('\n')).toEqual([]);

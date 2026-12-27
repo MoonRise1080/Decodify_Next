@@ -61,6 +61,8 @@ export class RunState {
   betLost = false;
   /** Gems he left with their keeper. Death does not reach them. */
   storedGems = 0;
+  /** People in the village whose story he has heard to the end. */
+  heard = new Set<string>();
   /** Judge mode (U on Level Select): every portal and shop open. Survives death and new runs. */
   allOpen = false;
   /** Judge mode: the hero takes no damage. Toggled with U on Level Select. */
@@ -289,6 +291,7 @@ export class RunState {
     this.betsWon = 0;
     this.betLost = false;
     this.storedGems = 0;
+    this.heard.clear();
     this.abilities = { speed: 1, damage: 1, health: 1 };
     this.skills = { dash: 0, attackSpeed: 0, invulnerability: 0 };
     this.cleared.clear();
