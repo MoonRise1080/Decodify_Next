@@ -681,22 +681,19 @@ test.describe('bosses, bats and spikes', () => {
 
   test('the sons mock the hero for his deaths when he comes back', async ({ page }) => {
     const errors = collectErrors(page);
-    /** Wake the boss of the level, and read what he says. */
+    /** Wake the boss of the level, and read what he says over his head. */
     const wake = () =>
       page.evaluate(() => {
         const scene = (window as { __DECODIFY__?: any }).__DECODIFY__.scene.getScene('Game');
         const boss = scene.groups.enemies.getChildren().find((enemy: any) => enemy.maxHp);
         boss.hit(1, 0);
-        return scene.scene.get('Hud').toast.text;
+        return boss.words.text;
       });
-    const [youngest, middle] = [STORY.levels.water, STORY.levels.grove].map(
-      ({ boss }) => boss.split(',')[0],
-    );
     const deathsTo = { son1: 0, son2: 0, son3: 0, haradhon: 0 };
 
     await enterLevel(page, 'ghat');
     const first = bossLine('son1', { deaths: 0, deathsTo });
-    expect(await wake()).toBe(`${youngest}: “${first}”`);
+    expect(await wake()).toBe(first);
 
     // The hero dies in that fight, wakes up in the village and returns.
     await page.evaluate(() =>
@@ -712,9 +709,9 @@ test.describe('bosses, bats and spikes', () => {
     const once = { deaths: 1, deathsTo: { ...deathsTo, son1: 1 } };
     await goTo(page, 'ghat');
     expect(bossLine('son1', once)).not.toBe(first);
-    expect(await wake()).toBe(`${youngest}: “${bossLine('son1', once)}”`);
+    expect(await wake()).toBe(bossLine('son1', once));
     await goTo(page, 'grove');
-    expect(await wake()).toBe(`${middle}: “${bossLine('son2', once)}”`);
+    expect(await wake()).toBe(bossLine('son2', once));
     expect(errors, errors.join('\n')).toEqual([]);
   });
 

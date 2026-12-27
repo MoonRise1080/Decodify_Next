@@ -27,6 +27,7 @@ import { findArena, type Arena } from '@/systems/Arena';
 import { BossBrain, swingMs, type BossSense, type BossStep, type Wave } from '@/systems/BossBrain';
 import { bossLine } from '@/systems/BossLines';
 import { run } from '@/systems/RunState';
+import { SpeechBox, type SpeechOptions } from '@/ui/SpeechBox';
 import { approach, clamp } from '@/utils/math';
 
 /** He waits this far in front of the cage he guards, px. */
@@ -56,6 +57,9 @@ const FLOAT_SPEED = 420;
 const FRICTION = 1500;
 /** A shadow that was called takes shape for this long, ms, before it can hurt or be hurt. */
 const APPEAR_MS = 900;
+/** How high over his head the mark of a warning ends, and what he says over that mark, px. */
+const MARK_UP = 14;
+const WORDS_UP = 54;
 /** Colour of the possession aura: calm, about to attack, about to send ghosts, and wounded. */
 export const AURA = { calm: 0x7a0f2a, warning: 0xff3b30, ghosts: 0xa040ff, wounded: 0xb0123c };
 
@@ -108,6 +112,8 @@ export class Boss extends Enemy {
   /** The hero's present combo broke his attack. */
   private broken = false;
   private waves: Shockwave[] = [];
+  /** What he says. */
+  private words?: SpeechBox;
 
   constructor(
     scene: GameScene,
@@ -204,9 +210,8 @@ export class Boss extends Enemy {
     else if (Math.abs(this.heroDx) < this.def.wake) this.wake();
     // Last, because a step can put him somewhere else.
     const { center, bottom } = this.body;
-    const height = this.def.sheet.tall * BOSS_SCALE;
-    this.aura.setPosition(center.x, bottom - height / 2);
-    this.mark.setPosition(center.x, bottom - height - 14 + Math.sin(time / 60) * 3);
+    this.aura.setPosition(center.x, (bottom + this.headY) / 2);
+    this.mark.setPosition(center.x, this.headY - MARK_UP + Math.sin(time / 60) * 3);
   }
 
   private fight(time: number, ms: number): void {
@@ -254,9 +259,19 @@ export class Boss extends Enemy {
     this.scene.cameras.main.shake(260, 0.006);
   }
 
-  protected say(line: string): void {
-    const [name] = this.displayName.split(','); // without his epithet: shorter to read in a fight
-    bus.emit('toast', { text: `${name}: “${line}”` });
+  /** Over his head, and over the mark of a warning there. `up`: how high over his head, px. */
+  protected say(line: string, options: SpeechOptions = {}, up = WORDS_UP): void {
+    const spot = () => {
+      if (!this.active || !this.visible) return undefined;
+      return { x: this.body.center.x, y: this.headY - up };
+    };
+    this.words?.close();
+    this.words = new SpeechBox(this.scene, line, spot, options);
+  }
+
+  /** The top of his head, px. */
+  private get headY(): number {
+    return this.body.bottom - this.def.sheet.tall * BOSS_SCALE;
   }
 
   /** `waiting` while a shadow fights for him. */
@@ -689,6 +704,7 @@ export class Boss extends Enemy {
   override kill(): void {
     if (!this.alive) return;
     this.alive = false;
+    this.words?.close();
     this.mark.setVisible(false);
     this.aura.setVisible(false);
     this.zone.setVisible(false);

@@ -417,8 +417,7 @@ export class GameScene extends Phaser.Scene {
     for (const captive of this.captives) {
       if (!captive.freed || captive.rescued) continue;
       if (!this.physics.overlap(this.player, captive.trigger)) continue;
-      const lines = captive.rescue();
-      if (lines) bus.emit('toast', { text: `${captive.villagerName}: “${lines.join(' ')}”` });
+      captive.rescue();
       this.time.delayedCall(1800, () => this.completeLevel());
     }
   }

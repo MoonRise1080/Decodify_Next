@@ -113,7 +113,7 @@ The two starter levels were replaced by these five.
   - **Bat:** swoops, hangs still for a moment so you can hit back, then returns to its roost.
   - **Golden bat:** swoops through you once and is gone. All bats in the Thicket, where they come out of the dark, and two beside springs in the Grove. Bring one down and it drops 5 coins, or one time in five a gem instead.
   - **Mimic:** looks and moves like a slime until you come close.
-- **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he speaks, and his HP bar appears.
+- **Bosses.** Haradhon and his sons are human fighters, each with his own moves. A boss stands idle until you come near, each son right in front of his cage. Then he speaks, in a box over his head, and his HP bar appears.
   - **They know how often you died.** The Youngest mocks you for every death so far, the Middle Son and the Eldest for each time their younger brothers killed you. Haradhon quietly counts how often you could have spared his sons, and came back instead. The lines change as the number grows, and when you return to the same boss.
   - **Warning:** before every attack he holds his wind-up under a red mark, and a red glow on the ground shows exactly where the attack will land. An attack that sends ghosts along the ground has a violet ghost mark instead, and violet arrows show where they will run.
   - **Your answer:** step or dash out of the glow, and jump over a charge or a ghost. A boss who charges into a wall is stunned.
@@ -130,7 +130,7 @@ The two starter levels were replaced by these five.
   - **In the dark** you only see a small circle around the hero, and Haradhon is gone until his mark shows where he will strike. It is quick and there is no glow: get away from him at once. Then the light returns.
   - **At 10%** he strikes from the dark three times in a row.
 - **New hazards.** Two new tile kinds, `water` and `thorns`. Hazards and pits cost 1 HP and put you back on the last safe ground.
-- **HUD.** Your health as a golden bar with a line between the hearts, how often you died, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero.
+- **HUD.** Your health as a golden bar with a line between the hearts, how often you died, coins, gems, ability levels, the boss bar, and messages at the top of the screen so they never cover the hero. What bosses and freed villagers say stands over their own heads.
 - **Audio.** Village, boss and final-boss music; sound effects for attacks, jumps, coins, portals and menus; mute with `M`.
 
 ### Code map (new and changed)
@@ -143,6 +143,7 @@ The two starter levels were replaced by these five.
 | Enemies | `src/entities/Enemy.ts`, `src/entities/enemies/Creatures.ts` |
 | Bosses | `src/content/bosses.ts` (art, numbers, moves), `src/systems/BossBrain.ts` (timing), `src/systems/BossPhases.ts` (the parts of Haradhon's fight), `src/systems/BossLines.ts` (what they say about your deaths), `src/entities/bosses/` (movement, hits, hit zones, shockwaves), `src/systems/Arena.ts` |
 | Villagers, gems, portals | `src/entities/Captive.ts`, `src/entities/Gem.ts`, `src/entities/Portal.ts` |
+| What people say, over their heads | `src/ui/SpeechBox.ts` |
 | Hub shops and shop screen | `src/systems/HubShops.ts`, `src/scenes/ShopScene.ts` |
 | Gambler and gem keeper | `src/systems/Villagers.ts` (where they stand, what they say and take), `src/systems/HubPeople.ts`, `src/scenes/TalkScene.ts`, the bet itself in `src/systems/RunState.ts` |
 | Darkness, audio, sprite strips | `src/systems/Darkness.ts`, `src/core/audio.ts`, `src/core/creatures.ts` |

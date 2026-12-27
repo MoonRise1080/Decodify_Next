@@ -4,6 +4,7 @@ import { animKey, CREATURES, type CreatureId } from '@/core/creatures';
 import { STORY } from '@/content/story';
 import type { AbilityId } from '@/config/run';
 import type { GameScene } from '@/scenes/GameScene';
+import { SpeechBox } from '@/ui/SpeechBox';
 
 const BY_SHOP: Record<AbilityId, { art: CreatureId; text: (typeof STORY.captives)[AbilityId] }> = {
   speed: { art: 'captive1', text: STORY.captives.speed },
@@ -17,7 +18,7 @@ const BY_SHOP: Record<AbilityId, { art: CreatureId; text: (typeof STORY.captives
  */
 export class Captive extends Phaser.GameObjects.Container {
   readonly shop: AbilityId;
-  readonly villagerName: string;
+  private readonly villagerName: string;
   freed = false;
   rescued = false;
   private sprite: Phaser.GameObjects.Sprite;
@@ -89,12 +90,12 @@ export class Captive extends Phaser.GameObjects.Container {
     this.scene.tweens.add({ targets: this.label, y: -104, duration: 500, yoyo: true, repeat: -1 });
   }
 
-  /** Returns the thank-you lines once; afterwards nothing. */
-  rescue(): readonly string[] | undefined {
-    if (!this.freed || this.rescued) return undefined;
+  /** The hero is here: thanks, over the name. */
+  rescue(): void {
     this.rescued = true;
     this.scene.tweens.killTweensOf(this.label);
-    this.label.setText(this.villagerName);
-    return BY_SHOP[this.shop].text.lines;
+    this.label.setText(this.villagerName).setY(-98);
+    const words = BY_SHOP[this.shop].text.lines.join(' ');
+    new SpeechBox(this.scene, words, () => ({ x: this.x, y: this.y - 126 }));
   }
 }
