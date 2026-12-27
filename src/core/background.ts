@@ -2,17 +2,45 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import type { Theme } from '@/types';
 
-/**
- * Cheap parallax backdrop: three layers of shapes at different scroll factors.
- * No textures, no assets. Swap in tile sprites if you want a richer look.
- */
 /** True when the theme's level-sized art exists and paints the floor itself. */
 export function paintsFloor(scene: Phaser.Scene, theme: Theme): boolean {
   return Boolean(theme.bgWorld && theme.bg && scene.textures.exists(theme.bg));
 }
 
-export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+/**
+ * The painted layers fit the lowest screen of a map. On a map taller than the screen all but the
+ * sky sink by this share of the way up, so that the river stays below the ground.
+ */
+const SINK = 0.45;
+
+/**
+ * The backdrop of a scene: the theme's painted layers, else its picture, else shapes drawn from
+ * its colours, which need no files.
+ */
+export function createBackground(
+  scene: Phaser.Scene,
+  theme: Theme,
+  widthPx: number,
+  heightPx: number = GAME.HEIGHT,
+): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
+
+  if (theme.layers?.every(({ key }) => scene.textures.exists(key))) {
+    theme.layers.forEach(({ key, y, scroll }, i) => {
+      const { width } = scene.textures.getFrame(key);
+      const sink = scroll > 0 ? SINK : 0;
+      const lowest = Math.max(0, heightPx - GAME.HEIGHT);
+      const end = Math.max(0, widthPx - GAME.WIDTH) * scroll + GAME.WIDTH;
+      for (let x = 0; x < end; x += width) {
+        scene.add
+          .image(x, y + lowest * sink, key)
+          .setOrigin(0)
+          .setScrollFactor(scroll, sink)
+          .setDepth(DEPTH.background + i);
+      }
+    });
+    return;
+  }
 
   // Real background art (if supplied) replaces the procedural layers.
   if (theme.bg && scene.textures.exists(theme.bg)) {

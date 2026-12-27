@@ -10,12 +10,15 @@ const LEFT_KEYS = ['ArrowLeft'];
 const RIGHT_KEYS = ['ArrowRight'];
 const DOWN_KEYS = ['ArrowDown'];
 const JUMP_KEYS = ['KeyW', 'ArrowUp', 'KeyZ'];
+/** A new press of one of these cancels an attack (see Hero.updateMoveCancel). */
+const MOVE_KEYS = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...JUMP_KEYS]);
+const DASH_KEYS = [...DOWN_KEYS, 'ShiftLeft', 'ShiftRight', 'KeyK'];
 /** Interact: enter portals (later: talk, shop). */
 const INTERACT_KEYS = ['KeyF'];
 
 /**
- * Attack combo keys. Space starts the combo; A, S and D continue it in that
- * order (see PLAYER_SPEC.combo in src/content/player.ts).
+ * Attack combo keys. Space starts a quick attack; A, S and D chain into
+ * combos 1–3 in that order (see PLAYER_SPEC.combo in src/content/player.ts).
  */
 export type ComboKey = 'space' | 'a' | 's' | 'd';
 const COMBO_KEYS: Record<string, ComboKey> = {
@@ -28,7 +31,7 @@ const COMBO_KEYS: Record<string, ComboKey> = {
 const CAPTURED = new Set([
   ...LEFT_KEYS,
   ...RIGHT_KEYS,
-  ...DOWN_KEYS,
+  ...DASH_KEYS,
   ...JUMP_KEYS,
   ...INTERACT_KEYS,
   ...Object.keys(COMBO_KEYS),
@@ -38,7 +41,9 @@ class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
   private interactQueued = false;
-  private comboQueued: ComboKey | null = null;
+  private moveQueued = false;
+  private dashQueued = false;
+  private comboQueue: ComboKey[] = [];
   private touch = { left: false, right: false, jump: false };
 
   constructor() {
@@ -55,8 +60,10 @@ class InputManager {
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
       if (INTERACT_KEYS.includes(event.code)) this.interactQueued = true;
+      if (MOVE_KEYS.has(event.code)) this.moveQueued = true;
+      if (DASH_KEYS.includes(event.code)) this.dashQueued = true;
       const combo = COMBO_KEYS[event.code];
-      if (combo) this.comboQueued = combo;
+      if (combo) this.comboQueue.push(combo);
     }
   };
 
@@ -106,15 +113,31 @@ class InputManager {
     return true;
   }
 
-  /** The last combo key pressed since the previous call, or null. */
-  consumeCombo(): ComboKey | null {
-    const key = this.comboQueued;
-    this.comboQueued = null;
-    return key;
+  /** Returns true once per new left, right or jump press; holding a key does not repeat it. */
+  consumeMovePress(): boolean {
+    const pressed = this.moveQueued;
+    this.moveQueued = false;
+    return pressed;
+  }
+
+  /** Returns true once per dash press; holding the key does not repeat it. */
+  consumeDash(): boolean {
+    const pressed = this.dashQueued;
+    this.dashQueued = false;
+    return pressed;
+  }
+
+  /** Combo keys pressed since the previous call, in press order. */
+  consumeCombo(): ComboKey[] {
+    if (this.comboQueue.length === 0) return [];
+    const keys = this.comboQueue;
+    this.comboQueue = [];
+    return keys;
   }
 
   /** Called by on-screen touch buttons. */
   setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
+    if (down && !this.touch[action]) this.moveQueued = true;
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
   }
@@ -123,7 +146,9 @@ class InputManager {
   clearTransient(): void {
     this.jumpQueued = false;
     this.interactQueued = false;
-    this.comboQueued = null;
+    this.moveQueued = false;
+    this.dashQueued = false;
+    this.comboQueue = [];
   }
 
   destroy(): void {

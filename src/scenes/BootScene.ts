@@ -10,6 +10,7 @@ import { PLAYER_SPEC } from '@/content/player';
 import { STORY } from '@/content/story';
 import { ASSET_MANIFEST, assetUrl } from '@/config/assets';
 import { CREATURES, createCreaturePlaceholders, registerCreatureAnims } from '@/core/creatures';
+import { input } from '@/systems/InputManager';
 import { run } from '@/systems/RunState';
 import { save } from '@/systems/SaveManager';
 
@@ -87,6 +88,9 @@ export class PreloadScene extends Phaser.Scene {
   }
 }
 
+/** The snow behind the small texts is as light as they are. */
+const OUTLINE = { stroke: '#2a1018', strokeThickness: 4 };
+
 const FOOTER = 'Prototype build   ·   R twice resets saved progress';
 
 export class TitleScene extends Phaser.Scene {
@@ -133,6 +137,7 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: GAME.FONT,
         fontSize: '14px',
         color: '#eaf3ff',
+        ...OUTLINE,
         align: 'center',
         wordWrap: { width: 720 },
       })
@@ -154,6 +159,7 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: GAME.FONT,
         fontSize: '24px',
         color: '#ffd166',
+        ...OUTLINE,
       })
       .setOrigin(0.5)
       .setShadow(0, 3, '#00000066', 6);
@@ -162,11 +168,12 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        '← → move   W/↑ jump   SPACE attack, A·S·D combo   SHIFT dodge   F enter   M mute',
+        '← → move   W/↑ jump   SPACE attack, A·S·D combo   ↓ dash, once learned   F enter   M mute',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
           color: '#dbe7ff',
+          ...OUTLINE,
         },
       )
       .setOrigin(0.5);
@@ -176,17 +183,23 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
+        ...OUTLINE,
       })
       .setOrigin(0.5);
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
-    this.input.keyboard?.on('keydown-SPACE', () => this.play());
+    input.clearTransient();
     this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
     this.input.keyboard?.on('keydown-L', () => this.scene.start(SCENES.LEVEL_SELECT));
   }
 
-  /** ENTER: a fresh run in the Hub. L: Level Select (judges, U unlocks all). */
+  /** Space comes from InputManager: it prevents the key's default, so Phaser never sees it. */
+  override update(): void {
+    if (input.consumeCombo().includes('space')) this.play();
+  }
+
+  /** ENTER or Space: a fresh run in the Hub. L: Level Select (judges, U unlocks all). */
   private play(): void {
     playSfx(this, 'sfx-click');
     run.reset();

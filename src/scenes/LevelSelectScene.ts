@@ -5,6 +5,7 @@ import { createBackground } from '@/core/background';
 import { WORLDS, type World } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import { input } from '@/systems/InputManager';
 import { run } from '@/systems/RunState';
 import type { LevelDef } from '@/types';
 
@@ -22,6 +23,8 @@ interface Card {
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
   private selected = 0;
+  /** Arrow direction last frame, so holding a key moves one card. */
+  private lastDir = 0;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
@@ -90,11 +93,10 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.select(0);
+    input.clearTransient();
+    this.lastDir = this.arrowDirection();
 
-    this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
-    this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
-    this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     // Judge shortcut: unlock every level (SaveManager.unlockAll), open every
     // portal and shop, and toggle hero invincibility.
     this.input.keyboard?.on('keydown-U', () => {
@@ -112,6 +114,21 @@ export class LevelSelectScene extends Phaser.Scene {
         this.startSelected();
       }
     });
+  }
+
+  /**
+   * Arrows and Space come from InputManager: it prevents those keys' default,
+   * so Phaser never sees them.
+   */
+  override update(): void {
+    const dir = this.arrowDirection();
+    if (dir !== 0 && dir !== this.lastDir) this.move(dir);
+    this.lastDir = dir;
+    if (input.consumeCombo().includes('space')) this.startSelected();
+  }
+
+  private arrowDirection(): number {
+    return (input.right ? 1 : 0) - (input.left ? 1 : 0);
   }
 
   private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {

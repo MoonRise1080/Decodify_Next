@@ -26,6 +26,11 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  /** The painted ground. No placeholder: without it the three tiles above are drawn. */
+  ground: 'ground',
+  groundPlatform: 'ground-platform',
+  /** Leaves in the wind. No placeholder either. */
+  leaves: 'leaves',
 } as const;
 
 type Ctx = CanvasRenderingContext2D;

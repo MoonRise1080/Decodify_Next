@@ -35,8 +35,6 @@ export const TUNING = {
   /** How early a jump press is remembered before landing, ms. */
   jumpBufferMs: 130,
 
-  /** Upward speed after stomping an enemy, px/s. */
-  stompBounce: 430,
   /** Upward speed from a spring, px/s. */
   springVelocity: 1000,
 
@@ -46,6 +44,16 @@ export const TUNING = {
   knockbackX: 210,
   /** Vertical knockback when hit, px/s. */
   knockbackY: 300,
+};
+
+/**
+ * The dash: a burst straight ahead that protects him from nothing. How often he can: `SKILLS.dash`
+ * in config/run.ts.
+ */
+export const DASH = {
+  /** px/s, faster than he ever runs. */
+  speed: 560,
+  durationMs: 170,
 };
 
 export type TuningKey = keyof typeof TUNING;
@@ -77,7 +85,6 @@ export const TUNING_META: Record<TuningKey, TuningMeta> = {
   jumpCut: { label: 'jump cut', step: 0.05, min: 0.1, max: 1 },
   coyoteMs: { label: 'coyote time (ms)', step: 10, min: 0, max: 300 },
   jumpBufferMs: { label: 'jump buffer (ms)', step: 10, min: 0, max: 300 },
-  stompBounce: { label: 'stomp bounce', step: 10, min: 0, max: 900 },
   springVelocity: { label: 'spring power', step: 20, min: 0, max: 1800 },
   invulnMs: { label: 'invuln time (ms)', step: 100, min: 0, max: 4000 },
   knockbackX: { label: 'knockback x', step: 10, min: 0, max: 800 },

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { HUB } from '@/config/hub';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { bindMuteToggle, playMusic, playSfx } from '@/core/audio';
@@ -20,18 +21,18 @@ import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
 import { STORY } from '@/content/story';
-import { LEVEL_REWARD, type LevelId } from '@/config/run';
+import { SHOP_SKILL, type LevelId } from '@/config/run';
 import { Coin } from '@/entities/Coin';
 import type { Captive } from '@/entities/Captive';
 import { Gem } from '@/entities/Gem';
-import { Darkness } from '@/systems/Darkness';
+import { Approach } from '@/systems/Approach';
+import { Fog } from '@/systems/Fog';
+import { HubPeople } from '@/systems/HubPeople';
 import { HubShops } from '@/systems/HubShops';
+import { Leaves } from '@/systems/Leaves';
+import { revisitLevel } from '@/systems/Revisit';
 import { run } from '@/systems/RunState';
 
-/** Base run speed before the speed ability, captured once (after tuning overrides load). */
-let baseMaxRun: number | undefined;
-
-const ABILITY_TEXT = { speed: 'SPEED', damage: 'DAMAGE', health: 'VITALITY' } as const;
 import type { LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
@@ -48,11 +49,13 @@ interface GameSceneData {
   levelId?: string;
   /** Toast shown on arrival (death / victory messages in the Hub). */
   message?: string;
+  /** Where the hero appears, px. Without it, at the `playerStart` of the level. */
+  spawnX?: number;
 }
 
 /**
  * The level scene: builds the world, owns the player, and resolves every
- * interaction (collect, stomp, hurt, bounce, finish).
+ * interaction (collect, attack, hurt, spring, finish).
  *
  * Deliberately flat — you can read it top to bottom. Systems live in
  * `src/systems` so this file stays about *rules*, not plumbing.
@@ -70,8 +73,11 @@ export class GameScene extends Phaser.Scene {
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
-  private darkness?: Darkness;
+  private fog?: Fog;
+  private leaves?: Leaves;
+  private approach?: Approach;
   private hubShops?: HubShops;
+  private hubPeople?: HubPeople;
   private safe = { x: 0, y: 0 };
   private nextSafeAt = 0;
   private bossDefeated = false;
@@ -83,32 +89,38 @@ export class GameScene extends Phaser.Scene {
 
   create(data: GameSceneData): void {
     const levelId = data.levelId ?? gameState.currentLevelId;
-    const def = getLevel(levelId);
-    if (!def) {
+    const base = getLevel(levelId);
+    if (!base) {
       this.scene.start(SCENES.LEVEL_SELECT);
       return;
     }
 
+    // A level cleared this run comes back with the boss's shadow and without the captive.
+    const def = run.cleared.has(base.id as LevelId) ? revisitLevel(base) : base;
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
     this.captives = [];
     this.bossDefeated = false;
+    run.foe = null; // nobody's fight carries over from another level
     this.hasBoss = (def.objects ?? []).some((o) => o.type.startsWith('boss.'));
     // The village is safe: rest to full HP.
     if (def.id === 'hub') run.heal(run.maxHp);
     gameState.startLevel(def.id);
+    const betLost = run.enterLevel(def.id);
 
-    // Speed ability scales the run speed.
-    baseMaxRun ??= TUNING.maxRun;
-    TUNING.maxRun = baseMaxRun * run.speedMultiplier;
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
 
     const theme = resolveTheme(def.theme);
-    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    createBackground(
+      this,
+      theme,
+      (def.map[0]?.length ?? 0) * GAME.TILE_SIZE,
+      def.map.length * GAME.TILE_SIZE,
+    );
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
@@ -124,25 +136,34 @@ export class GameScene extends Phaser.Scene {
     this.level.build();
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    spawn.x = data.spawnX ?? spawn.x;
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.safe = { x: spawn.x, y: spawn.y };
 
-    // Modular systems: hub shops, darkness. (Hero attacks live in Hero.ts.)
+    // Modular systems: hub shops and people, fog. (Hero attacks live in Hero.ts.)
     this.hubShops = def.id === 'hub' ? new HubShops(this) : undefined;
-    this.darkness = theme.dark && def.theme === 'thicket' ? new Darkness(this) : undefined;
+    this.hubPeople = def.id === 'hub' ? new HubPeople(this) : undefined;
+    this.fog = theme.fog ? new Fog(this) : undefined;
 
-    const offBoss = bus.on('boss:defeated', ({ id }) => this.onBossDefeated(id));
+    const offBoss = bus.on('boss:defeated', ({ id, shadow }) => this.onBossDefeated(id, shadow));
     this.events.once('shutdown', offBoss);
-    if (data.message) {
-      const message = data.message;
-      this.time.delayedCall(900, () => bus.emit('toast', { text: message }));
+    // The last fight has its own music.
+    const offWoke = bus.on('boss:woke', ({ id }) => {
+      if (id === 'haradhon') playMusic(this, 'bgm-final-boss');
+    });
+    this.events.once('shutdown', offWoke);
+    const news = [betLost && STORY.people.gambler.keeps(betLost), data.message].filter(Boolean);
+    if (news.length) {
+      this.time.delayedCall(900, () => bus.emit('toast', { text: news.join(' ') }));
     }
 
     this.setupCamera();
     this.setupCollisions();
+    this.leaves = theme.leaves ? new Leaves(this) : undefined;
+    this.approach = def.lastDrop ? new Approach(this, def.lastDrop) : undefined;
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
-    this.scene.launch(SCENES.HUD, { levelId: def.id });
+    this.scene.launch(SCENES.HUD, { levelId: def.id, hint: def.hint });
     this.scene.bringToTop(SCENES.HUD);
 
     bus.emit('level:started', {
@@ -159,8 +180,6 @@ export class GameScene extends Phaser.Scene {
 
     if (def.id === 'hub') {
       playMusic(this, 'bgm-hub');
-    } else if (def.theme === 'castle') {
-      playMusic(this, 'bgm-final-boss');
     } else {
       playMusic(this, 'bgm-boss');
     }
@@ -178,12 +197,16 @@ export class GameScene extends Phaser.Scene {
     // Live-tunable gravity.
     this.physics.world.gravity.y = TUNING.gravity;
 
-    if (this.finished || this.dying) return;
+    if (this.finished || this.dying) {
+      return;
+    }
 
     this.player.update(time, delta);
     this.carryRiders();
-    this.darkness?.update();
-    if (!this.hubShops?.update()) this.updatePortals();
+    this.fog?.update();
+    this.leaves?.update(delta);
+    this.approach?.update();
+    if (!this.hubShops?.update() && !this.hubPeople?.update()) this.updatePortals();
     this.updateCaptives();
     this.trackSafeGround(time);
 
@@ -208,7 +231,17 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
-    this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+    // The fallen and the untouchable do not stand in the others' way.
+    const solid = (object: unknown) => {
+      const { alive, untouchable } = object as Enemy;
+      return alive && !untouchable;
+    };
+    this.physics.add.collider(
+      this.groups.enemies,
+      this.groups.enemies,
+      undefined,
+      (a, b) => solid(a) && solid(b),
+    );
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
@@ -242,7 +275,9 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (this.finished || this.dying) return;
+      run.abandonLevel();
+      this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -257,7 +292,7 @@ export class GameScene extends Phaser.Scene {
     playSfx(this, 'sfx-coin');
     if (coin instanceof Gem) {
       run.gems += 1;
-      bus.emit('toast', { text: 'A gem! Spend it in a shop for a double boost.' });
+      bus.emit('toast', { text: 'A gem! In the shops it improves your skills.' });
       this.burst(coin.x, coin.y, 0x7ef2ff, 10);
     } else {
       run.coins += 1;
@@ -268,17 +303,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || enemy.untouchable) return;
 
     const player = this.player;
-    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
-
-    if (stomping) {
-      player.bounce();
-      this.strikeEnemy(enemy);
-      return;
-    }
-
     if (run.invincible) return; // judge mode: enemies pass through harmlessly
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
@@ -286,17 +313,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * The one place an enemy takes a hit from the hero (stomp or combo step).
-   * Damage = `power` (the combo step's damage; 1 for a stomp) × the run's
-   * damage ability.
+   * The one place an enemy takes a hit from the hero's attacks.
+   * Damage = `power` (the combo step's damage) × the run's damage ability.
    */
-  strikeEnemy(enemy: Enemy, power = 1): void {
-    if (!enemy.alive) return;
-    const killed = enemy.hit(run.damage * power, this.player.x);
+  strikeEnemy(enemy: Enemy, power: number, combo = 0): void {
+    if (!enemy.alive || enemy.untouchable) return;
+    const killed = enemy.hit(run.damage * power, this.player.x, combo);
     this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffffff, killed ? 10 : 4);
     this.cameras.main.shake(60, 0.003);
     if (!killed) return;
     gameState.addScore(enemy.points);
+    if (Math.random() < enemy.gemChance) {
+      new Gem(this, enemy.x, enemy.y - 10);
+      return;
+    }
     for (let i = 0; i < enemy.drop; i++) {
       new Coin(this, enemy.x + (i - (enemy.drop - 1) / 2) * 18, enemy.y - 10);
     }
@@ -312,7 +342,8 @@ export class GameScene extends Phaser.Scene {
   /** Spikes, water, thorns and pits: lose HP and return to the last safe ground. */
   private hurtAndRespawn(amount: number): void {
     if (this.dying || this.finished) return;
-    if (!this.player.hurt(this.player.x, this.time.now) && this.player.y < this.level.heightPx) return;
+    const hurt = this.player.hurt(this.player.x, this.time.now, true);
+    if (!hurt && this.player.y < this.level.heightPx) return;
     this.cameras.main.shake(120, 0.006);
     this.damagePlayer(amount);
     if (this.dying) return;
@@ -323,6 +354,8 @@ export class GameScene extends Phaser.Scene {
   private trackSafeGround(time: number): void {
     const body = this.player.body;
     if (time < this.nextSafeAt || !body.blocked.down) return;
+    // Right after a hit he may be standing in spikes. From there he would run on, spike by spike.
+    if (this.player.defiesHazards(time)) return;
     this.nextSafeAt = time + 250;
     const level = this.level;
     const foot = body.bottom + 4;
@@ -331,8 +364,9 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private onBossDefeated(id: string): void {
+  private onBossDefeated(id: string, shadow: boolean): void {
     this.bossDefeated = true;
+    run.foe = null;
     bus.emit('boss:hp', { name: '', hp: 0, max: 0 });
     gameState.addScore(1000);
     if (id === 'haradhon') {
@@ -348,20 +382,42 @@ export class GameScene extends Phaser.Scene {
       });
       return;
     }
-    const freed = STORY.bosses[id as 'son1' | 'son2' | 'son3']?.freed ?? '';
-    bus.emit('toast', { text: `${freed} The cage is open!` });
-    this.captives.forEach((captive) => captive.free());
-    // Bosses drop a gem.
-    const boss = this.player;
-    new Gem(this, boss.x + 60, boss.y - 40);
+    this.dropGem();
+    if (shadow) {
+      const owed = run.beatShadow(this.levelDef.id as LevelId);
+      const gambler = owed ? ` ${STORY.people.gambler.owes(owed)}` : '';
+      bus.emit('run:changed', {});
+      bus.emit('toast', { text: STORY.shadow.beaten + gambler });
+      return;
+    }
+    // He falls first, then the cage opens. Otherwise a hero who wins right beside it would
+    // rescue the villager at once and leave without the gem.
+    this.time.delayedCall(1500, () => {
+      const freed = STORY.bosses[id as 'son1' | 'son2' | 'son3']?.freed ?? '';
+      bus.emit('toast', { text: `${freed} The cage is open!` });
+      this.captives.forEach((captive) => captive.free());
+    });
+  }
+
+  /**
+   * A boss leaves a gem beside the hero: at the height of the ground he last stood on, as he may
+   * be in mid-air, and on the side without a wall or a drop. The steps are smaller than a tile, so
+   * a thin wall is not skipped.
+   */
+  private dropGem(): void {
+    const { x } = this.player;
+    const y = Math.max(this.player.y, this.safe.y) - 40;
+    const walled = [20, 45, 70].some((dx) => this.level.isSolidAt(x + dx, y));
+    const floor = y + 40 + (this.player.body.bottom - this.player.y) + 8;
+    const drop = !this.level.isSolidAt(x + 70, floor);
+    new Gem(this, x + (walled || drop ? -60 : 60), y);
   }
 
   private updateCaptives(): void {
     for (const captive of this.captives) {
       if (!captive.freed || captive.rescued) continue;
       if (!this.physics.overlap(this.player, captive.trigger)) continue;
-      const lines = captive.rescue();
-      if (lines) bus.emit('toast', { text: `${captive.villagerName}: “${lines.join(' ')}”` });
+      captive.rescue();
       this.time.delayedCall(1800, () => this.completeLevel());
     }
   }
@@ -409,7 +465,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  /** Roguelike death: play the hero's death, then the run resets and he wakes in the Hub. */
+  /** Death: play the hero's death, then he wakes by the Hub's portals, with his powers but few coins. */
   private runDeath(): void {
     if (this.dying || this.finished) return;
     this.dying = true;
@@ -423,7 +479,8 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
         this.scene.start(SCENES.GAME, {
           levelId: 'hub',
-          message: `${STORY.death} Kept ${kept} coins, lost ${lost}. Portals sealed, powers lost.`,
+          spawnX: HUB.wakeX,
+          message: `${STORY.death} Kept ${kept} coins, lost ${lost}. Your powers, shops and portals remain.`,
         });
       });
     });
@@ -444,13 +501,13 @@ export class GameScene extends Phaser.Scene {
     const next = nextLevel(this.levelDef.id);
     if (next) save.unlock(next.id);
 
-    // Captive rescued: power granted, shop opens, next portal opens.
-    const id = this.levelDef.id as LevelId;
-    const ability = run.clearLevel(id);
-    const shop = LEVEL_REWARD[id] ? STORY.shops[LEVEL_REWARD[id].ability].title : '';
-    const message = ability
-      ? `${ABILITY_TEXT[ability]} gained! ${shop} is open in the village, and a new portal awakens.`
+    // Captive rescued: skill learned, shop opens, next portal opens.
+    const shop = run.clearLevel(this.levelDef.id as LevelId);
+    const news = shop
+      ? `${STORY.skills[SHOP_SKILL[shop]].learned} ${STORY.shops[shop].title} is open, and a new portal awakens.`
       : 'You return to the village.';
+    const wonGem = run.bet?.stage === this.levelDef.id;
+    const message = wonGem ? `${news} ${STORY.people.gambler.owesGem}` : news;
     bus.emit('run:changed', {});
 
     bus.emit('level:complete', {
@@ -485,8 +542,9 @@ export class GameScene extends Phaser.Scene {
     this.scene.start(SCENES.RESULT, result);
   }
 
-  private pauseGame(): void {
-    if (this.finished || this.dying) return;
+  /** Also called by the pause button of the HUD. */
+  pauseGame(): void {
+    if (this.finished || this.dying || this.scene.isPaused()) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
@@ -532,7 +590,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

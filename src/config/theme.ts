@@ -49,36 +49,75 @@ export const THEMES: Record<ThemeName, Theme> = {
     hillNear: 0x2a5878,
     cloud: 0xd8ecf6,
     accent: 0x5fd0e8,
-    bg: 'bg-water',
+    layers: [
+      { key: 'bg-ghat-sky', y: 0, scroll: 0 },
+      { key: 'bg-ghat-clouds', y: 84, scroll: 0.04 },
+      { key: 'bg-ghat-mountains', y: 201, scroll: 0.08 },
+      { key: 'bg-ghat-bank', y: 259, scroll: 0.18 },
+      { key: 'bg-ghat-river', y: 410, scroll: 0.3 },
+      { key: 'bg-ghat-near', y: 295, scroll: 0.5 },
+    ],
   },
-  /** Level 2: The Pale Grove (light forest). */
+  /**
+   * Level 2: The Pale Grove, on a pale and windy autumn day. Made for running: its near trees pass
+   * faster than anything in the other stages.
+   */
   grove: {
-    sky: 0x9fd6b0,
-    hillFar: 0x6fb07a,
-    hillNear: 0x4a8f55,
-    cloud: 0xf2fbe8,
-    accent: 0xd8f27a,
-    bg: 'bg-grove',
+    sky: 0xf1e5c9,
+    hillFar: 0xcfc09a,
+    hillNear: 0xb9683a,
+    cloud: 0xfffaf0,
+    accent: 0xd89a3a,
+    ground: 'ground-autumn',
+    leaves: true,
+    layers: [
+      { key: 'bg-grove-sky', y: 0, scroll: 0 },
+      { key: 'bg-grove-clouds', y: 92, scroll: 0.04 },
+      { key: 'bg-grove-mountains', y: 186, scroll: 0.08 },
+      { key: 'bg-grove-far', y: 251, scroll: 0.2 },
+      { key: 'bg-grove-wood', y: 230, scroll: 0.42 },
+      { key: 'bg-grove-near', y: 231, scroll: 0.7 },
+    ],
   },
-  /** Level 3: The Black Thicket (deep forest). */
+  /**
+   * Level 3: The Black Thicket, a wood in pale fog so thick that the hero only sees what is close
+   * (systems/Fog.ts). Before anything darker the bats would vanish.
+   */
   thicket: {
     sky: 0x0f1a14,
     hillFar: 0x1a2b20,
     hillNear: 0x24392a,
     cloud: 0x3f5a44,
     accent: 0x9be36a,
-    bg: 'bg-thicket',
     dark: true,
+    fog: true,
+    layers: [
+      { key: 'bg-thicket-sky', y: 0, scroll: 0 },
+      { key: 'bg-thicket-far', y: 199, scroll: 0.15 },
+      { key: 'bg-thicket-wood', y: 232, scroll: 0.38 },
+      { key: 'bg-thicket-near', y: -180, scroll: 0.62 },
+    ],
   },
-  /** Level 4: Haradhon's Keep. */
+  /**
+   * Level 4: Haradhon's Keep, the way up to the castle in the snow, under a red evening. Pale towards
+   * the horizon, so that the enemies stand out. Also the backdrop of the title.
+   */
   castle: {
     sky: 0x1c0f1e,
     hillFar: 0x3a1f33,
     hillNear: 0x4f2a3c,
     cloud: 0x8a3b4c,
-    accent: 0xff5a5a,
-    bg: 'bg-castle',
+    accent: 0xcfe2f2, // the snow
     dark: true,
+    ground: 'ground-snow',
+    layers: [
+      { key: 'bg-keep-sky', y: 0, scroll: 0 },
+      { key: 'bg-keep-clouds', y: 60, scroll: 0.04 },
+      { key: 'bg-keep-mountains', y: 128, scroll: 0.08 },
+      { key: 'bg-keep-far', y: 269, scroll: 0.2 },
+      { key: 'bg-keep-wood', y: 304, scroll: 0.42 },
+      { key: 'bg-keep-near', y: 256, scroll: 0.62 },
+    ],
   },
 };
 

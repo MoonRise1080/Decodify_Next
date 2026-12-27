@@ -15,3 +15,6 @@ test-results/
 playwright-report/
 blob-report/
 coverage/
+
+# Local development workspace: tracker, per-commit file copies, handoffs
+/_dev/
