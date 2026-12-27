@@ -80,8 +80,8 @@ export const THEMES: Record<ThemeName, Theme> = {
     ],
   },
   /**
-   * Level 3: The Black Thicket, a dark wood in pale mist. Only the light around the hero shows it
-   * (systems/Darkness.ts), and before anything darker the bats would vanish.
+   * Level 3: The Black Thicket, a wood in pale fog so thick that the hero only sees what is close
+   * (systems/Fog.ts). Before anything darker the bats would vanish.
    */
   thicket: {
     sky: 0x0f1a14,
@@ -90,6 +90,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloud: 0x3f5a44,
     accent: 0x9be36a,
     dark: true,
+    fog: true,
     layers: [
       { key: 'bg-thicket-sky', y: 0, scroll: 0 },
       { key: 'bg-thicket-far', y: 199, scroll: 0.15 },

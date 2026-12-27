@@ -14,6 +14,8 @@ import { Darkness } from '@/systems/Darkness';
  * hero: on the screen, but out of reach. A jump and the highest blow reach 211 px.
  */
 const ALOFT = { up: 250, aside: 200, alpha: 0.5 };
+/** What he says up there stays below his waiting bar (HudScene), px from the top of the screen. */
+const BELOW_BAR = 100;
 /** The shadow he calls takes shape this far from the hero, px. */
 const CALL_GAP = 240;
 /** He comes down at least `gap` px from where the hero is when he starts, and stays on that line. */
@@ -185,7 +187,8 @@ export class Haradhon extends Boss {
   /* --------------------------------------------------------- helpers */
 
   private call(son: ShadowId): void {
-    this.say(STORY.bosses.haradhon.calls[son]);
+    // Close over his head: up there he gives no warnings, and there is little room.
+    this.say(STORY.bosses.haradhon.calls[son], { top: BELOW_BAR }, 12);
     this.play(this.anim('attack3', true));
     const x = this.beside(CALL_GAP);
     this.son = new Boss(this.game, x, this.arena.floor - 40, son, 'summoned');

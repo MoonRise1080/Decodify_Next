@@ -21,21 +21,18 @@ import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
 import { STORY } from '@/content/story';
-import { LEVEL_REWARD, type LevelId } from '@/config/run';
+import { SHOP_SKILL, type LevelId } from '@/config/run';
 import { Coin } from '@/entities/Coin';
 import type { Captive } from '@/entities/Captive';
 import { Gem } from '@/entities/Gem';
 import { Approach } from '@/systems/Approach';
-import { Darkness } from '@/systems/Darkness';
+import { Fog } from '@/systems/Fog';
+import { HubPeople } from '@/systems/HubPeople';
 import { HubShops } from '@/systems/HubShops';
 import { Leaves } from '@/systems/Leaves';
 import { revisitLevel } from '@/systems/Revisit';
 import { run } from '@/systems/RunState';
 
-/** Base run speed before the speed ability, captured once (after tuning overrides load). */
-let baseMaxRun: number | undefined;
-
-const ABILITY_TEXT = { speed: 'SPEED', damage: 'DAMAGE', health: 'VITALITY' } as const;
 import type { LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
@@ -76,10 +73,11 @@ export class GameScene extends Phaser.Scene {
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
-  private darkness?: Darkness;
+  private fog?: Fog;
   private leaves?: Leaves;
   private approach?: Approach;
   private hubShops?: HubShops;
+  private hubPeople?: HubPeople;
   private safe = { x: 0, y: 0 };
   private nextSafeAt = 0;
   private bossDefeated = false;
@@ -110,10 +108,8 @@ export class GameScene extends Phaser.Scene {
     // The village is safe: rest to full HP.
     if (def.id === 'hub') run.heal(run.maxHp);
     gameState.startLevel(def.id);
+    const betLost = run.enterLevel(def.id);
 
-    // Speed ability scales the run speed.
-    baseMaxRun ??= TUNING.maxRun;
-    TUNING.maxRun = baseMaxRun * run.speedMultiplier;
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -144,9 +140,10 @@ export class GameScene extends Phaser.Scene {
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.safe = { x: spawn.x, y: spawn.y };
 
-    // Modular systems: hub shops, darkness. (Hero attacks live in Hero.ts.)
+    // Modular systems: hub shops and people, fog. (Hero attacks live in Hero.ts.)
     this.hubShops = def.id === 'hub' ? new HubShops(this) : undefined;
-    this.darkness = theme.dark && def.theme === 'thicket' ? new Darkness(this) : undefined;
+    this.hubPeople = def.id === 'hub' ? new HubPeople(this) : undefined;
+    this.fog = theme.fog ? new Fog(this) : undefined;
 
     const offBoss = bus.on('boss:defeated', ({ id, shadow }) => this.onBossDefeated(id, shadow));
     this.events.once('shutdown', offBoss);
@@ -155,9 +152,9 @@ export class GameScene extends Phaser.Scene {
       if (id === 'haradhon') playMusic(this, 'bgm-final-boss');
     });
     this.events.once('shutdown', offWoke);
-    if (data.message) {
-      const message = data.message;
-      this.time.delayedCall(900, () => bus.emit('toast', { text: message }));
+    const news = [betLost && STORY.people.gambler.keeps(betLost), data.message].filter(Boolean);
+    if (news.length) {
+      this.time.delayedCall(900, () => bus.emit('toast', { text: news.join(' ') }));
     }
 
     this.setupCamera();
@@ -206,10 +203,10 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.carryRiders();
-    this.darkness?.update();
+    this.fog?.update();
     this.leaves?.update(delta);
     this.approach?.update();
-    if (!this.hubShops?.update()) this.updatePortals();
+    if (!this.hubShops?.update() && !this.hubPeople?.update()) this.updatePortals();
     this.updateCaptives();
     this.trackSafeGround(time);
 
@@ -278,7 +275,9 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (this.finished || this.dying) return;
+      run.abandonLevel();
+      this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -293,7 +292,7 @@ export class GameScene extends Phaser.Scene {
     playSfx(this, 'sfx-coin');
     if (coin instanceof Gem) {
       run.gems += 1;
-      bus.emit('toast', { text: 'A gem! Spend it in a shop for a double boost.' });
+      bus.emit('toast', { text: 'A gem! In the shops it improves your skills.' });
       this.burst(coin.x, coin.y, 0x7ef2ff, 10);
     } else {
       run.coins += 1;
@@ -343,8 +342,8 @@ export class GameScene extends Phaser.Scene {
   /** Spikes, water, thorns and pits: lose HP and return to the last safe ground. */
   private hurtAndRespawn(amount: number): void {
     if (this.dying || this.finished) return;
-    if (!this.player.hurt(this.player.x, this.time.now) && this.player.y < this.level.heightPx)
-      return;
+    const hurt = this.player.hurt(this.player.x, this.time.now, true);
+    if (!hurt && this.player.y < this.level.heightPx) return;
     this.cameras.main.shake(120, 0.006);
     this.damagePlayer(amount);
     if (this.dying) return;
@@ -355,8 +354,8 @@ export class GameScene extends Phaser.Scene {
   private trackSafeGround(time: number): void {
     const body = this.player.body;
     if (time < this.nextSafeAt || !body.blocked.down) return;
-    // While he blinks he may be standing in spikes. From there he would run on, spike by spike.
-    if (this.player.isInvulnerable(time)) return;
+    // Right after a hit he may be standing in spikes. From there he would run on, spike by spike.
+    if (this.player.defiesHazards(time)) return;
     this.nextSafeAt = time + 250;
     const level = this.level;
     const foot = body.bottom + 4;
@@ -385,7 +384,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.dropGem();
     if (shadow) {
-      bus.emit('toast', { text: STORY.shadow.beaten });
+      const owed = run.beatShadow(this.levelDef.id as LevelId);
+      const gambler = owed ? ` ${STORY.people.gambler.owes(owed)}` : '';
+      bus.emit('run:changed', {});
+      bus.emit('toast', { text: STORY.shadow.beaten + gambler });
       return;
     }
     // He falls first, then the cage opens. Otherwise a hero who wins right beside it would
@@ -415,8 +417,7 @@ export class GameScene extends Phaser.Scene {
     for (const captive of this.captives) {
       if (!captive.freed || captive.rescued) continue;
       if (!this.physics.overlap(this.player, captive.trigger)) continue;
-      const lines = captive.rescue();
-      if (lines) bus.emit('toast', { text: `${captive.villagerName}: “${lines.join(' ')}”` });
+      captive.rescue();
       this.time.delayedCall(1800, () => this.completeLevel());
     }
   }
@@ -500,13 +501,13 @@ export class GameScene extends Phaser.Scene {
     const next = nextLevel(this.levelDef.id);
     if (next) save.unlock(next.id);
 
-    // Captive rescued: power granted, shop opens, next portal opens.
-    const id = this.levelDef.id as LevelId;
-    const ability = run.clearLevel(id);
-    const shop = LEVEL_REWARD[id] ? STORY.shops[LEVEL_REWARD[id].ability].title : '';
-    const message = ability
-      ? `${ABILITY_TEXT[ability]} gained! ${shop} is open in the village, and a new portal awakens.`
+    // Captive rescued: skill learned, shop opens, next portal opens.
+    const shop = run.clearLevel(this.levelDef.id as LevelId);
+    const news = shop
+      ? `${STORY.skills[SHOP_SKILL[shop]].learned} ${STORY.shops[shop].title} is open, and a new portal awakens.`
       : 'You return to the village.';
+    const wonGem = run.bet?.stage === this.levelDef.id;
+    const message = wonGem ? `${news} ${STORY.people.gambler.owesGem}` : news;
     bus.emit('run:changed', {});
 
     bus.emit('level:complete', {
@@ -541,8 +542,9 @@ export class GameScene extends Phaser.Scene {
     this.scene.start(SCENES.RESULT, result);
   }
 
-  private pauseGame(): void {
-    if (this.finished || this.dying) return;
+  /** Also called by the pause button of the HUD. */
+  pauseGame(): void {
+    if (this.finished || this.dying || this.scene.isPaused()) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }

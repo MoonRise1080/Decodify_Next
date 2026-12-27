@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
+import { SpeechBox } from '@/ui/SpeechBox';
 
 export interface NpcOptions {
   name: string;
@@ -11,7 +12,7 @@ export interface NpcOptions {
 }
 
 /**
- * A friendly NPC with a speech bubble.
+ * A friendly NPC who speaks when the hero comes near.
  *
  * This is the smallest possible "my own content" example: give it a name and
  * some lines in level JSON and it is alive. See docs/CHALLENGES.md.
@@ -23,7 +24,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private lines: string[];
   private lineIndex = 0;
   private nextTalkAt = 0;
-  private bubble?: Phaser.GameObjects.Text;
+  private words?: SpeechBox;
   private label: Phaser.GameObjects.Text;
 
   constructor(scene: GameScene, x: number, y: number, options: NpcOptions) {
@@ -49,7 +50,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
     this.once('destroy', () => {
       this.label.destroy();
-      this.bubble?.destroy();
+      this.words?.destroy();
     });
   }
 
@@ -72,47 +73,9 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
     const line = this.lines[this.lineIndex % this.lines.length];
     this.lineIndex += 1;
-    this.showBubble(line);
-  }
-
-  private showBubble(line: string): void {
-    this.bubble?.destroy();
-
-    const bubble = this.scene.add
-      .text(this.x, this.y - 24, line, {
-        fontFamily: GAME.FONT,
-        fontSize: '12px',
-        color: '#0d1117',
-        backgroundColor: '#f4f8ff',
-        padding: { x: 8, y: 6 },
-        align: 'center',
-        wordWrap: { width: 200 },
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(DEPTH.npcs + 1)
-      .setAlpha(0);
-
-    this.bubble = bubble;
-
-    this.scene.tweens.add({
-      targets: bubble,
-      alpha: 1,
-      y: bubble.y - 6,
-      duration: 140,
-      ease: 'Back.easeOut',
-    });
-
-    this.scene.time.delayedCall(3600, () => {
-      if (this.bubble !== bubble) return;
-      this.scene.tweens.add({
-        targets: bubble,
-        alpha: 0,
-        duration: 200,
-        onComplete: () => {
-          if (this.bubble === bubble) this.bubble = undefined;
-          bubble.destroy();
-        },
-      });
+    this.words?.close();
+    this.words = new SpeechBox(this.scene, line, () => ({ x: this.x, y: this.y - 24 }), {
+      holdMs: 3600,
     });
   }
 }

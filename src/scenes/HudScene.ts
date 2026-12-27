@@ -3,7 +3,9 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
+import type { GameScene } from '@/scenes/GameScene';
 import { gameState } from '@/systems/GameState';
+import { HealthBar } from '@/ui/HealthBar';
 import { TouchControls } from '@/ui/TouchControls';
 import { run } from '@/systems/RunState';
 import type { GameEvents } from '@/types';
@@ -27,7 +29,8 @@ const TOAST_Y = { usual: 62, underBar: 98 };
 export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
-  private livesText!: Phaser.GameObjects.Text;
+  private health!: HealthBar;
+  private deathsText!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
   private toastTimer?: Phaser.Time.TimerEvent;
   private gemsText!: Phaser.GameObjects.Text;
@@ -37,6 +40,7 @@ export class HudScene extends Phaser.Scene {
   private waitingBar!: BossBar;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
+  /** The level it was made for. The e2e tests wait for it. */
   private levelId = '';
 
   constructor() {
@@ -82,8 +86,13 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setShadow(0, 2, '#00000088', 3);
 
-    this.livesText = this.add
-      .text(GAME.WIDTH - 62, 27, '', { fontFamily: GAME.FONT, fontSize: '18px', color: '#ff8ba5' })
+    this.health = new HealthBar(this, GAME.WIDTH - 59, 27);
+    this.deathsText = this.add
+      .text(this.health.left - 14, 27, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '13px',
+        color: '#dbe7ff',
+      })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
@@ -96,7 +105,7 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.pauseGame());
+      .on('pointerdown', () => (this.scene.get(SCENES.GAME) as GameScene).pauseGame());
 
     this.toast = this.add
       // Top of the screen, under the HUD bar, see-through: never covers the hero.
@@ -159,10 +168,17 @@ export class HudScene extends Phaser.Scene {
     this.coinsText.setText(`${run.coins}`);
     this.gemsText.setText(`${run.gems}`);
     const a = run.abilities;
-    this.scoreText.setText(`SPD ${a.speed}  DMG ${a.damage}  HP ${a.health}`);
-    const filled = '♥'.repeat(run.hp);
-    const empty = '♡'.repeat(Math.max(0, run.maxHp - run.hp));
-    this.livesText.setText(run.maxHp > 10 ? `♥ ${run.hp}/${run.maxHp}` : filled + empty);
+    this.scoreText.setText(`SPD ${a.speed}  DMG ${a.damage}  HP ${a.health}${this.wager()}`);
+    this.health.show(run.hp, run.maxHp);
+    this.deathsText.setText(`Deaths ${run.deaths}`);
+  }
+
+  /** What the gambler holds, or what he owes. */
+  private wager(): string {
+    const { bet } = run;
+    if (!bet) return '';
+    if (!bet.times) return `  BET ${bet.coins}`;
+    return bet.stage ? '  WON GEM' : `  WON ${bet.coins * bet.times}`;
   }
 
   private createBossBar(y: number): BossBar {
@@ -190,10 +206,12 @@ export class HudScene extends Phaser.Scene {
     this.toast.setY(this.waitingBar.box.visible ? TOAST_Y.underBar : TOAST_Y.usual);
   }
 
+  /** Show a message. Without a text, the one that is there goes. */
   private showToast(text: string): void {
     this.tweens.killTweensOf(this.toast);
     this.toastTimer?.remove();
     this.toast.setText(text).setAlpha(0);
+    if (!text) return;
 
     // Short messages leave sooner: ~1.8 s plus reading time, capped at 4.5 s.
     const hold = Math.min(4500, 1800 + text.length * 35);
@@ -207,11 +225,5 @@ export class HudScene extends Phaser.Scene {
         });
       },
     });
-  }
-
-  private pauseGame(): void {
-    if (this.scene.isPaused(SCENES.GAME)) return;
-    this.scene.pause(SCENES.GAME);
-    this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
   }
 }

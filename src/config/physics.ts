@@ -46,6 +46,16 @@ export const TUNING = {
   knockbackY: 300,
 };
 
+/**
+ * The dash: a burst straight ahead that protects him from nothing. How often he can: `SKILLS.dash`
+ * in config/run.ts.
+ */
+export const DASH = {
+  /** px/s, faster than he ever runs. */
+  speed: 560,
+  durationMs: 170,
+};
+
 export type TuningKey = keyof typeof TUNING;
 
 export interface TuningMeta {

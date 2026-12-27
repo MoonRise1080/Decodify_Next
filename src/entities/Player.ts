@@ -37,7 +37,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private coyote = 0;
   private buffer = 0;
   private jumpCutDone = true;
-  protected invulnUntil = 0;
+  /** Until then no enemy hurts him, and until then no spikes, water or thorns do. */
+  private invulnUntil = 0;
+  private hazardsUntil = 0;
   /** While stunned (taking a hit) the hero ignores input and plays `hurt`. */
   private stunUntil = 0;
   private facing = 1;
@@ -61,8 +63,24 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.facing;
   }
 
+  protected face(direction: number): void {
+    this.facing = direction;
+    this.setFlipX(direction < 0);
+  }
+
+  /** No enemy can hurt him. Hazards may: see `defiesHazards`. */
   isInvulnerable(time: number): boolean {
     return time < this.invulnUntil;
+  }
+
+  /** No spikes, water or thorns can hurt him. */
+  defiesHazards(time: number): boolean {
+    return time < this.hazardsUntil;
+  }
+
+  /** How long no enemy can hurt him after a hit, ms. Subclasses can make it longer. */
+  protected get invulnMs(): number {
+    return TUNING.invulnMs;
   }
 
   isStunned(time: number): boolean {
@@ -119,10 +137,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
     this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
 
-    if (dir !== 0) {
-      this.facing = dir;
-      this.setFlipX(dir < 0);
-    }
+    if (dir !== 0) this.face(dir);
 
     // --- jump ------------------------------------------------------------
     // A grounded jump wins. If there is no coyote time left, the subclass gets
@@ -157,8 +172,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
     }
 
-    // --- invulnerability blink -------------------------------------------
-    this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
+    this.blink(time);
+  }
+
+  /** He blinks while nothing can hurt him, and only faintly once hazards can again. */
+  protected blink(time: number): void {
+    if (this.defiesHazards(time)) this.setAlpha(0.45 + 0.25 * Math.sin(time / 55));
+    else this.setAlpha(this.isInvulnerable(time) ? 0.8 + 0.12 * Math.sin(time / 110) : 1);
   }
 
   /**
@@ -178,12 +198,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /**
-   * Take a hit. Returns false when still invulnerable (nothing happened).
+   * Take a hit, from an enemy or from a hazard (spikes, water, thorns). Returns false when still
+   * invulnerable to it (nothing happened). Hazards count only the usual time after a hit, however
+   * long he is safe from enemies: else he could run through any spikes.
    */
-  hurt(fromX: number, time: number): boolean {
-    if (this.dead || this.isInvulnerable(time)) return false;
+  hurt(fromX: number, time: number, hazard = false): boolean {
+    if (this.dead || (hazard ? this.defiesHazards(time) : this.isInvulnerable(time))) return false;
 
-    this.invulnUntil = time + TUNING.invulnMs;
+    this.invulnUntil = time + this.invulnMs;
+    this.hazardsUntil = time + TUNING.invulnMs;
     this.stunUntil =
       time + this.animDurationMs(this.spec.anims.hurt, this.spec.frameRates?.hurt ?? 1);
     const away = this.x < fromX ? -1 : 1;

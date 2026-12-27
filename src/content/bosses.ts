@@ -103,7 +103,7 @@ export function scaledHp(hp: number, heroDamage: number): number {
 
 /**
  * The sons Haradhon calls have their old health, and `growth` of it more for each point of damage
- * above `from`: what the hero has when he reaches the Keep without having bought any.
+ * the hero has above `from`.
  */
 const SUMMONED = { from: 1.5, growth: 0.25 };
 
@@ -135,7 +135,7 @@ const charge = (attack: AttackId, past = 80): BossStep => ({
 const back = (see: BossSense, pose: BossAnim): BossStep[] =>
   see.close ? [{ do: 'back', pose, ms: 320 }] : [];
 /**
- * The hero's opening. After dodging he needs about 0.5 s to come back, so 1300 ms leaves
+ * The hero's opening. After getting away he needs about 0.5 s to come back, so 1300 ms leaves
  * time for Space, A and 2000 ms for Space, A, S. Leaps, charges and dives earn the long one.
  */
 const rest = (ms: number): BossStep => ({ do: 'rest', ms });
@@ -317,7 +317,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     walk: 0,
     close: 132,
     hover: 170,
-    wake: 150, // in the dark the hero sees 230 px
+    wake: 150, // in the fog the hero sees about 230 px
     sheet: {
       key: 'boss-son3',
       file: 'bosses/son3.png',
@@ -372,7 +372,7 @@ export const BOSSES: Record<BossId, BossDef> = {
    */
   haradhon: {
     name: STORY.levels.castle.boss,
-    hp: 56, // grows with the hero's damage: 70 at damage level 2, 154 at level 8
+    hp: 56, // grows with the hero's damage: 64 at damage level 2, 174 at level 15
     damage: 2,
     walk: 130,
     close: 96,

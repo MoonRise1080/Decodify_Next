@@ -16,7 +16,7 @@ const BAND = 8;
 export class HitZone extends Phaser.GameObjects.Graphics {
   constructor(game: GameScene) {
     super(game);
-    // Behind the fighters, so his wind-up stays readable; over the darkness of the Thicket.
+    // Behind the fighters, so his wind-up stays readable; over the fog of the Thicket.
     this.setDepth(game.levelDef.theme === 'thicket' ? GLOW_DEPTH : DEPTH.enemies - 2);
     game.add.existing(this);
   }

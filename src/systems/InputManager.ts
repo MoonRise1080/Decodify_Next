@@ -12,6 +12,7 @@ const DOWN_KEYS = ['ArrowDown'];
 const JUMP_KEYS = ['KeyW', 'ArrowUp', 'KeyZ'];
 /** A new press of one of these cancels an attack (see Hero.updateMoveCancel). */
 const MOVE_KEYS = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...JUMP_KEYS]);
+const DASH_KEYS = [...DOWN_KEYS, 'ShiftLeft', 'ShiftRight', 'KeyK'];
 /** Interact: enter portals (later: talk, shop). */
 const INTERACT_KEYS = ['KeyF'];
 
@@ -30,7 +31,7 @@ const COMBO_KEYS: Record<string, ComboKey> = {
 const CAPTURED = new Set([
   ...LEFT_KEYS,
   ...RIGHT_KEYS,
-  ...DOWN_KEYS,
+  ...DASH_KEYS,
   ...JUMP_KEYS,
   ...INTERACT_KEYS,
   ...Object.keys(COMBO_KEYS),
@@ -41,6 +42,7 @@ class InputManager {
   private jumpQueued = false;
   private interactQueued = false;
   private moveQueued = false;
+  private dashQueued = false;
   private comboQueue: ComboKey[] = [];
   private touch = { left: false, right: false, jump: false };
 
@@ -59,6 +61,7 @@ class InputManager {
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
       if (INTERACT_KEYS.includes(event.code)) this.interactQueued = true;
       if (MOVE_KEYS.has(event.code)) this.moveQueued = true;
+      if (DASH_KEYS.includes(event.code)) this.dashQueued = true;
       const combo = COMBO_KEYS[event.code];
       if (combo) this.comboQueue.push(combo);
     }
@@ -117,6 +120,13 @@ class InputManager {
     return pressed;
   }
 
+  /** Returns true once per dash press; holding the key does not repeat it. */
+  consumeDash(): boolean {
+    const pressed = this.dashQueued;
+    this.dashQueued = false;
+    return pressed;
+  }
+
   /** Combo keys pressed since the previous call, in press order. */
   consumeCombo(): ComboKey[] {
     if (this.comboQueue.length === 0) return [];
@@ -137,6 +147,7 @@ class InputManager {
     this.jumpQueued = false;
     this.interactQueued = false;
     this.moveQueued = false;
+    this.dashQueued = false;
     this.comboQueue = [];
   }
 

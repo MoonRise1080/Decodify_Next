@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
 import { input } from '@/systems/InputManager';
+import { run } from '@/systems/RunState';
 
 /** Pause overlay. Runs above the frozen game scene. */
 export class PauseScene extends Phaser.Scene {
@@ -85,18 +86,21 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private startLevel(levelId: string): void {
-    const manager = this.scene.manager;
-    manager.stop(SCENES.PAUSE);
-    manager.stop(SCENES.HUD);
-    manager.stop(SCENES.GAME);
-    manager.start(SCENES.GAME, { levelId });
+    this.abandonLevel();
+    this.scene.manager.start(SCENES.GAME, { levelId });
   }
 
   private quit(): void {
+    this.abandonLevel();
+    this.scene.manager.start(SCENES.LEVEL_SELECT);
+  }
+
+  /** Every way out of this menu but Resume gives up what he picked up in the stage. */
+  private abandonLevel(): void {
+    run.abandonLevel();
     const manager = this.scene.manager;
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
-    manager.start(SCENES.LEVEL_SELECT);
   }
 }

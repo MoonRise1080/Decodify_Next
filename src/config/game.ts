@@ -40,6 +40,7 @@ export const SCENES = {
   PAUSE: 'Pause',
   RESULT: 'Result',
   SHOP: 'Shop',
+  TALK: 'Talk',
   ENDING: 'Ending',
 } as const;
 

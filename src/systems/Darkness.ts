@@ -2,12 +2,10 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import type { GameScene } from '@/scenes/GameScene';
 
-/** How far the hero sees, px: enough to see a boss before he wakes (`wake` in content/bosses.ts). */
-const SIGHT = 230;
-/** How dark the rest is, from 0 to 1. Any less, and the pale mist of the Thicket shows its roads. */
-const SHADE = 0.97;
-
-/** Only a circle of light around the hero is visible: the Thicket, and Haradhon's attacks. */
+/**
+ * Only a circle of light around the hero is visible, `radius` px wide to each side. The rest is as
+ * dark as `shade`, from 0 to 1. Haradhon attacks out of it.
+ */
 export class Darkness {
   private shade: Phaser.GameObjects.Rectangle;
   private light: Phaser.GameObjects.Graphics;
@@ -16,8 +14,8 @@ export class Darkness {
 
   constructor(
     private scene: GameScene,
-    radius = SIGHT,
-    shade = SHADE,
+    radius: number,
+    shade: number,
   ) {
     this.shade = scene.add
       .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x020604, shade)

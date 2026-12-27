@@ -19,6 +19,21 @@ export const HUB = {
   /** Where he wakes after a death: past the shops and before the portals, clear of both triggers. */
   wakeX: 1928,
   shopScreenX: 960,
+  /** Where the villagers stand, clear of the shops, the portals and `wakeX`. */
+  people: {
+    beforeShops: 1010,
+    afterShops: 1868,
+    /** At the campsite: by the clothesline, the fire and the chopping block. */
+    guide: 350,
+    storyteller: 560,
+    fencer: 795,
+    /** By the rocks where he wakes. */
+    gravedigger: 1970,
+    /** Beside the portal to each stage. */
+    watcher: { ghat: 2150, grove: 2205, thicket: 2443, keep: 2665 },
+    /** Those who come and go: under the trees, and in twos between the shops. */
+    visitors: { trees: [860, 940], speed: [1262], damage: [1318, 1562], health: [1622] },
+  },
   /** Shop centre x and the half-width of its building (sign and awning included). */
   shops: {
     speed: { x: 1140, halfWidth: 112 },

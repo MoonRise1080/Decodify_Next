@@ -60,7 +60,8 @@ export class Leaves {
     for (const { emitter, every } of this.wind) emitter.frequency = every / passing;
 
     const pace = Math.abs(body.velocity.x);
-    if (!this.whirl || !body.blocked.down || pace < TUNING.maxRun * 0.9) return;
+    if (!this.whirl || !body.blocked.down || pace < TUNING.maxRun * run.speedMultiplier * 0.9)
+      return;
     this.ran += (pace * delta) / 1000;
     if (this.ran < STRIDE / run.speedMultiplier) return;
     this.ran = 0;

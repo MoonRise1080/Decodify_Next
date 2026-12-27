@@ -64,6 +64,8 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'bg-thicket-far', file: 'backgrounds/thicket/far.png' },
   { key: 'bg-thicket-wood', file: 'backgrounds/thicket/wood.png' },
   { key: 'bg-thicket-near', file: 'backgrounds/thicket/near.png' },
+  // How thick the fog is where (systems/Fog.ts). It repeats in both directions.
+  { key: 'bg-thicket-fog', file: 'backgrounds/thicket/fog.png' },
   // Layers of the Keep, also behind the title.
   { key: 'bg-keep-sky', file: 'backgrounds/keep/sky.png' },
   { key: 'bg-keep-clouds', file: 'backgrounds/keep/clouds.png' },
@@ -78,6 +80,8 @@ export const ASSET_MANIFEST: AssetEntry[] = [
   { key: 'decor-grave1', file: 'decor/grave1.png' },
   { key: 'decor-grave2', file: 'decor/grave2.png' },
   { key: 'decor-grave3', file: 'decor/grave3.png' },
+  // The hero's health (ui/HealthBar.ts). Without it the bar is plain.
+  { key: 'hud-health', file: 'hud/health.png' },
   { key: 'bg-hub', file: 'backgrounds/hub.png' },
   // Shops-open copy of the Hub's middle screen. No placeholder: only drawn when
   // the file exists. Composed from the GandalfHardcore pack (see config/hub.ts).

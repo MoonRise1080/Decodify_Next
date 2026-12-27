@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SKILLS } from '@/config/run';
 import { ComboChain, type ComboChainStep } from '@/systems/ComboChain';
 
 /**
@@ -294,7 +295,7 @@ describe('ComboChain Space and cancellation', () => {
     expect(play(chain(), 3000, presses)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
-  it('cancel before the impact (hurt, dodge, death) stops the hit', () => {
+  it('cancel before the impact (hurt, dash, death) stops the hit', () => {
     const c = chain();
     c.press('space', 0);
     c.update(QUICK_HIT - 1);
@@ -398,7 +399,7 @@ describe('ComboChain cancelToMove', () => {
     expect(c.update(880)).toEqual({ hitSteps: [0], startedSteps: [1], ended: false });
   });
 
-  it('hurt, dodge or death also drops a waiting quick attack', () => {
+  it('hurt, dash or death also drops a waiting quick attack', () => {
     const c = chain();
     c.press('space', 0);
     c.update(100);
@@ -406,6 +407,49 @@ describe('ComboChain cancelToMove', () => {
     c.press('space', 200);
     c.cancel();
     expect(c.update(440)).toEqual(NONE);
+  });
+});
+
+describe('ComboChain rate', () => {
+  it('shortens the swing and the wait for its hit, but not the window', () => {
+    const c = chain();
+    c.rate = 2;
+    c.press('space', 0);
+    expect(c.update(79)).toEqual(NONE);
+    expect(c.update(80).hitSteps).toEqual([0]);
+    expect(c.deadline).toBe(220);
+    c.update(221);
+    expect(c.attacking).toBe(false);
+    expect(c.inWindow).toBe(true);
+    c.update(500);
+    expect(c.inWindow).toBe(true);
+    c.update(501);
+    expect(c.inWindow).toBe(false);
+  });
+
+  it('lands the whole combo sooner, with the keys pressed at the same times', () => {
+    const keys: Record<number, ComboChainStep['key']> = {
+      0: 'space',
+      300: 'a',
+      900: 's',
+      1900: 'd',
+    };
+    const landsAt = (rate: number) => {
+      const c = chain();
+      c.rate = rate;
+      const times: number[] = [];
+      for (let t = 0; t < 3000; t++) {
+        if (keys[t]) c.press(keys[t], t);
+        if (c.update(t).hitSteps.length > 0) times.push(t);
+      }
+      return times;
+    };
+    expect(landsAt(1)).toEqual([160, 857, 1840, 2857]);
+    expect(landsAt(1.25)).toEqual([128, 686, 1472, 2500]);
+  });
+
+  it('leaves the quick attack slower than the time in which an enemy takes no second hit', () => {
+    expect(QUICK_HIT / Math.max(...SKILLS.attackSpeed.levels)).toBeGreaterThan(120); // Enemy.hit
   });
 });
 
